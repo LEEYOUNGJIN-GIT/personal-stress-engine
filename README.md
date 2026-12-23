@@ -11,6 +11,15 @@
 **라이브 데모** → <https://leeyoungjin-git.github.io/personal-stress-engine/>
 *(GitHub Pages — `main` 브랜치 `/docs` 폴더에서 자동 배포. `python3 scripts/stress_test.py` 로 `docs/index.html` 을 다시 만들고 커밋하면 사이트에 반영됩니다.)*
 
+### v0.3 — 슬라이더로 직접 돌려 보는 스트레스 테스트
+
+| 기능 | 설명 |
+|---|---|
+| **인터랙티브 슬라이더 4종** | 매출 충격(%) · 금리 인상(bp) · 비용/물가 충격(%) · 시작 현금 보유액을 움직이면 현금 런웨이·손익분기 여유·월별 현금 경로 SVG·절벽 경고가 브라우저에서 즉시 재계산 |
+| **시나리오 프리셋 원클릭** | `config/scenarios.json` 의 4개 시나리오(Baseline / 금리 +150bp / 매출 -30% / 스태그플레이션) 값을 슬라이더에 그대로 채움 |
+| **동일 엔진 이식** | Python `simulate_scenario` 로직을 JavaScript로 그대로 옮겨 서버 없이 동작 (요청 0건) |
+| **테스트** | `python3 -m unittest discover -s tests` — 21개 테스트 (기존 19 + v0.3 2) |
+
 ---
 
 ## 개념 — 거시(FRED·ECOS)를 내 현금흐름으로 번역

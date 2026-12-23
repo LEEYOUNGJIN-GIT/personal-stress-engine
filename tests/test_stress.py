@@ -189,6 +189,33 @@ class TestCLI(StressTestCase):
         for needle in ("<svg", "Baseline", "Rate Hike", "Revenue Shock", "Stagflation", "런웨이", "절벽"):
             self.assertIn(needle, doc)
 
+    def test_html_v03_simulator_parts(self):
+        results = st.run_all(self.profile, self.scenarios)
+        doc = st.render_html(results, self.profile)
+        for needle in ('id="simPanel"', 'id="sRevenue"', 'id="sRate"', 'id="sCost"', 'id="sCash"',
+                       'type="range"', 'id="simPresets"', 'id="simCards"', 'id="simPath"',
+                       'id="simWarnings"', 'id="simCliffs"', 'id="simProfile"', 'id="simScenarios"',
+                       "function simulate(", "svgCashPath", "renderSim", "applyScenario", "preset-btn"):
+            self.assertIn(needle, doc)
+
+    def test_html_v03_embedded_profile_and_scenarios_roundtrip(self):
+        import json as _json
+        import re
+        results = st.run_all(self.profile, self.scenarios)
+        doc = st.render_html(results, self.profile)
+        mp = re.search(r'<script id="simProfile" type="application/json">(.*?)</script>', doc, re.S)
+        ms = re.search(r'<script id="simScenarios" type="application/json">(.*?)</script>', doc, re.S)
+        self.assertIsNotNone(mp)
+        self.assertIsNotNone(ms)
+        prof = _json.loads(mp.group(1).replace("<\\/", "</"))
+        scs = _json.loads(ms.group(1).replace("<\\/", "</"))
+        self.assertEqual(prof["horizon_months"], 24)
+        self.assertEqual(prof["cash_reserve_krw"], 20000000)
+        self.assertEqual([s["id"] for s in scs],
+                         ["baseline", "rate_hike_150bp", "revenue_shock_30", "stagflation"])
+        self.assertEqual(scs[3]["revenue_change_pct"], -20)
+        self.assertEqual(scs[3]["cost_change_pct"], 15)
+
 
 if __name__ == "__main__":
     unittest.main()

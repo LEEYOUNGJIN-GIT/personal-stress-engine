@@ -495,6 +495,348 @@ td.nowrap{white-space:nowrap}
 .warning-item{font-size:12.5px;color:#93370d;background:#fffaeb;border:1px solid #fedf89;border-radius:8px;padding:6px 10px;margin:4px 0}
 footer{color:#667085;font-size:12px}
 code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
+
+.preset-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.preset-btn{border:1px solid #d0d5dd;background:#fff;color:#344054;border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.preset-btn .dot{width:9px;height:9px;border-radius:50%;background:var(--dot,#2f5df5);display:inline-block}
+.preset-btn:hover{border-color:#2f5df5;color:#2f5df5}
+.preset-btn.active{background:#0d9488;border-color:#0d9488;color:#fff}
+.preset-btn.ghost{background:#f8fafc;border-style:dashed}
+.sim-grid{display:grid;grid-template-columns:.95fr 1.05fr;gap:18px;align-items:start}
+@media (max-width:900px){.sim-grid{grid-template-columns:1fr}}
+.sim-controls{display:flex;flex-direction:column;gap:14px;background:#f8fafc;border:1px solid #e4e7ec;border-radius:12px;padding:14px 16px}
+.slider-row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:12.5px;font-weight:600;color:#344054}
+.slider-row input[type=range]{grid-column:1/-1;width:100%;accent-color:#0d9488;cursor:pointer}
+.slider-val{font-variant-numeric:tabular-nums;color:#0f766e;font-weight:700}
+.slider-range{grid-column:1/-1;display:flex;justify-content:space-between;font-size:10.5px;color:#98a2b3;font-weight:500}
+.sim-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.sim-tile{background:#fff;border:1px solid #e4e7ec;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.sim-tile.wide{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+.sim-tile .lbl{font-size:11.5px;color:#667085;font-weight:600}
+.sim-tile .val{font-size:18px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.sim-tile .val.pos{color:#067647}
+.sim-tile .val.neg{color:#b42318}
+.chart-title{margin:14px 0 4px;font-size:13px;font-weight:700;color:#344054}
+"""
+
+
+SIM_PANEL = """
+  <section class="panel" id="simPanel">
+    <h2>인터랙티브 시나리오 시뮬레이터 <span class="tag">브라우저에서 즉시 계산</span></h2>
+    <p class="note" style="margin-top:0">슬라이더를 움직이면 현금 런웨이 · 손익분기 여유 · 월별 현금 경로 · 절벽 경고가 바로 다시 계산됩니다. 프리셋 버튼은 config/scenarios.json 의 4개 시나리오 값을 그대로 채웁니다. (모든 계산은 이 브라우저 안에서만, 합성 프로필 기준)</p>
+    <div class="preset-row" id="simPresets"></div>
+    <div class="sim-grid">
+      <div class="sim-controls">
+        <label class="slider-row"><span>매출 충격 (Revenue shock)</span><span class="slider-val" id="vRevenue">0%</span>
+          <input type="range" id="sRevenue" min="-50" max="20" step="1" value="0" aria-label="매출 충격 퍼센트">
+          <span class="slider-range"><span>-50%</span><span>+20%</span></span>
+        </label>
+        <label class="slider-row"><span>금리 인상 (Rate hike)</span><span class="slider-val" id="vRate">0bp</span>
+          <input type="range" id="sRate" min="0" max="400" step="25" value="0" aria-label="금리 인상 베이시스포인트">
+          <span class="slider-range"><span>0bp</span><span>+400bp</span></span>
+        </label>
+        <label class="slider-row"><span>비용/물가 충격 (Cost spike)</span><span class="slider-val" id="vCost">0%</span>
+          <input type="range" id="sCost" min="-10" max="40" step="1" value="0" aria-label="비용 및 생활비 충격 퍼센트">
+          <span class="slider-range"><span>-10%</span><span>+40%</span></span>
+        </label>
+        <label class="slider-row"><span>시작 현금 보유액 (Starting cash reserve)</span><span class="slider-val" id="vCash"></span>
+          <input type="range" id="sCash" min="0" max="60000000" step="500000" value="20000000" aria-label="시작 현금 보유액">
+          <span class="slider-range"><span>0원</span><span>6,000만 원</span></span>
+        </label>
+      </div>
+      <div class="sim-results">
+        <div class="sim-cards" id="simCards"></div>
+        <div id="simWarnings"></div>
+      </div>
+    </div>
+    <div class="chart-title" style="margin-top:6px">월별 현금 잔고 경로 (사용자 조정 시나리오)</div>
+    <div id="simPath"></div>
+    <div class="chart-title" style="margin-top:14px">절벽(cliff) 근접도 — 사용자 조정 시나리오</div>
+    <div class="table-wrap" id="simCliffs"></div>
+    <p class="note">슬라이더 값은 시뮬레이션용이며 저장되지 않습니다. 실제 재무·세무 판단은 전문가와 확인하세요.</p>
+  </section>
+"""
+
+SIM_JS = r"""
+(function () {
+  "use strict";
+  var profile = JSON.parse(document.getElementById("simProfile").textContent);
+  var scenarios = JSON.parse(document.getElementById("simScenarios").textContent);
+  var COLORS = ["#2f5df5", "#7c3aed", "#f79009", "#e11d48", "#0d9488", "#334155"];
+  var $ = function (id) { return document.getElementById(id); };
+
+  function esc(v) {
+    return String(v === null || v === undefined ? "" : v).replace(/[&<>"']/g, function (c) {
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function num(n) { return Math.round(n).toLocaleString("ko-KR"); }
+  function fmtKrwCompact(n) {
+    var sign = n < 0 ? "-" : ""; n = Math.abs(n);
+    if (n >= 100000000) return sign + (n / 100000000).toFixed(1) + "억 원";
+    if (n >= 10000) return sign + Math.round(n / 10000).toLocaleString("ko-KR") + "만 원";
+    return sign + Math.round(n).toLocaleString("ko-KR") + "원";
+  }
+  function runwayText(r) {
+    return r.cash.survives_horizon ? r.horizon_months + "개월+ (지속 가능)" : r.cash.runway_months + "개월";
+  }
+
+  // ---------- 시뮬레이션 엔진 (Python simulate_scenario 와 동일 로직) ----------
+  function simulate(profile, scenario, cashOverride) {
+    var horizon = parseInt(profile.horizon_months, 10);
+    var m = profile.monthly, ass = profile.assumptions || {}, debt = profile.debt;
+
+    var revenue0 = Number(m.business_revenue_krw) * (1.0 + scenario.revenue_change_pct / 100.0);
+    var fx_share = Number(ass.fx_linked_cost_share_pct || 0) / 100.0;
+    var fx_factor = 1.0 + fx_share * scenario.fx_change_pct / 100.0;
+    var cost0 = Number(m.business_cost_krw) * (1.0 + scenario.cost_change_pct / 100.0) * fx_factor;
+    var living0 = Number(m.living_cost_krw) * (1.0 + scenario.cost_change_pct / 100.0);
+    var salary0 = Number(m.salary_net_krw) * (1.0 + scenario.salary_change_pct / 100.0);
+    var tax_m = Number(m.tax_reserve_krw);
+    var health_m = Number(m.health_insurance_krw);
+
+    var base_rate = Number(debt.annual_rate_pct);
+    var rate_delta = scenario.rate_change_bp / 100.0;
+    var balance = Number(debt.balance_krw);
+    var base_payment = Number(debt.monthly_payment_krw);
+
+    var annual_infl = Number(ass.base_inflation_pct || 0) + scenario.inflation_change_pct;
+    var monthly_growth = annual_infl > -100.0 ? Math.pow(1.0 + annual_infl / 100.0, 1.0 / 12.0) : 0.0;
+
+    var cash = cashOverride !== undefined && cashOverride !== null ? cashOverride : Number(profile.cash_reserve_krw);
+    var startCash = cash;
+    var path = [{month: 0, cash: cash}];
+    var net_total = 0.0, debt_service_total = 0.0;
+    var runway = cash < 0 ? 0 : null;
+    var month1 = null;
+
+    for (var month = 1; month <= horizon; month++) {
+      var infl_t = Math.pow(monthly_growth, month - 1);
+      var cost_t = cost0 * infl_t;
+      var living_t = living0 * infl_t;
+      var debt_service = 0.0;
+      if (balance > 0.0) {
+        var interest_base = balance * base_rate / 100.0 / 12.0;
+        var extra_interest = balance * rate_delta / 100.0 / 12.0;
+        var payment = base_payment + extra_interest;
+        var principal = base_payment - interest_base;
+        if (principal <= 0) { principal = 0.0; payment = interest_base + extra_interest; }
+        if (principal > balance) { principal = balance; payment = principal + interest_base + extra_interest; }
+        balance -= principal;
+        debt_service = payment;
+      }
+      var net = salary0 + revenue0 - cost_t - living_t - debt_service - tax_m - health_m;
+      cash += net;
+      net_total += net;
+      debt_service_total += debt_service;
+      var rec = {month: month, cash: cash, net: net, debt_service: debt_service};
+      path.push(rec);
+      if (month1 === null) month1 = rec;
+      if (cash < 0 && runway === null) runway = month - 1;
+    }
+
+    var avg_net = net_total / horizon;
+    var survives = runway === null;
+    // 1개월차 기준 손익분기 매출 (infl_t=1 → cost_t=cost0, living_t=living0)
+    var breakeven_revenue = cost0 + living0 + month1.debt_service + tax_m + health_m - salary0;
+    var buffer_krw = revenue0 - breakeven_revenue;
+    var buffer_pct = revenue0 > 0 ? buffer_krw / revenue0 * 100.0 : 0.0;
+
+    var metric_values = {
+      annual_business_revenue_krw: revenue0 * 12.0,
+      annual_business_income_krw: (revenue0 - cost0) * 12.0,
+      annual_salary_krw: salary0 * 12.0
+    };
+    var near_ratio = Number(ass.cliff_near_ratio !== undefined ? ass.cliff_near_ratio : 0.9);
+    var cliffs = (profile.cliffs || []).map(function (cliff) {
+      var val = metric_values[cliff.metric];
+      var threshold = Number(cliff.threshold_krw || 0);
+      if (val === undefined || threshold <= 0) {
+        return {id: cliff.id || "?", label: cliff.label || "?", metric: cliff.metric || "?", value: val,
+          threshold: threshold, ratio_pct: null, status: "unknown", note: cliff.note || "", gap_krw: null};
+      }
+      var ratio = val / threshold;
+      var status = ratio > 1.0 ? "exceeded" : (ratio >= near_ratio ? "near" : "ok");
+      return {id: cliff.id || "?", label: cliff.label || "?", metric: cliff.metric || "?",
+        value: val, threshold: threshold, ratio_pct: ratio * 100.0, status: status,
+        note: cliff.note || "", gap_krw: threshold - val};
+    });
+
+    var warnings = [];
+    cliffs.forEach(function (c) {
+      if (c.status === "exceeded") warnings.push(c.label + ": 기준 초과 (" + c.ratio_pct.toFixed(0) + "%)");
+      else if (c.status === "near") warnings.push(c.label + ": 임계값의 " + c.ratio_pct.toFixed(0) + "% — 여유 " + num(c.gap_krw) + "원");
+    });
+    if (!survives) warnings.push("현금 런웨이 " + runway + "개월 — " + horizon + "개월 기간 내 현금 소진");
+    if (buffer_pct < 10.0) warnings.push("손익분기 매출 여유 " + buffer_pct.toFixed(1) + "% — 매출 소폭 하락에도 적자 전환 위험");
+    if (avg_net < 0) warnings.push("평균 월 순현금흐름 " + num(avg_net) + "원 — 구조적 적자");
+
+    return {
+      scenario: scenario, horizon_months: horizon,
+      monthly: {
+        revenue: revenue0, business_cost: cost0, living_cost: living0, salary: salary0,
+        tax_reserve: tax_m, health_insurance: health_m,
+        debt_service_month1: month1.debt_service, net_month1: month1.net,
+        avg_net: avg_net, net_total: net_total
+      },
+      cash: {
+        start: startCash, end: path[path.length - 1].cash,
+        min: Math.min.apply(null, path.map(function (p) { return p.cash; })),
+        runway_months: runway, survives_horizon: survives
+      },
+      break_even: {revenue_month1: breakeven_revenue, buffer_krw: buffer_krw, buffer_pct: buffer_pct},
+      annual: {business_revenue_krw: revenue0 * 12.0, business_income_krw: (revenue0 - cost0) * 12.0},
+      cliffs: cliffs, warnings: warnings, debt_service_total: debt_service_total, path: path
+    };
+  }
+
+  // ---------- SVG ----------
+  function svgCashPath(r, width, height) {
+    width = width || 960; height = height || 320;
+    var ml = 86, mr = 18, mt = 24, mb = 34;
+    var pw = width - ml - mr, ph = height - mt - mb;
+    var horizon = Math.max(1, r.horizon_months);
+    var vals = r.path.map(function (p) { return p.cash; }).concat([0]);
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    if (lo === hi) hi = lo + 1;
+    var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    function X(m) { return ml + pw * m / horizon; }
+    function Y(v) { return mt + ph - ph * (v - lo) / (hi - lo); }
+    var out = ['<svg viewBox="0 0 ' + width + " " + height + '" width="100%" role="img" ' +
+      'aria-label="사용자 조정 시나리오의 월별 현금 잔고 경로" xmlns="http://www.w3.org/2000/svg">'];
+    for (var i = 0; i < 5; i++) {
+      var v = lo + (hi - lo) * i / 4, y = Y(v);
+      out.push('<line x1="' + ml + '" y1="' + y.toFixed(1) + '" x2="' + (width - mr) + '" y2="' + y.toFixed(1) + '" stroke="#eef0f3" stroke-width="1"/>');
+      out.push('<text x="' + (ml - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="10.5" fill="#667085">' + esc(fmtKrwCompact(v)) + "</text>");
+    }
+    if (lo < 0 && hi > 0) {
+      out.push('<line x1="' + ml + '" y1="' + Y(0).toFixed(1) + '" x2="' + (width - mr) + '" y2="' + Y(0).toFixed(1) + '" stroke="#b42318" stroke-width="1.2" stroke-dasharray="5 4"/>');
+    }
+    var step = Math.max(1, Math.floor(horizon / 6));
+    for (var mm = 0; mm <= horizon; mm += step) {
+      out.push('<text x="' + X(mm).toFixed(1) + '" y="' + (height - mb + 18) + '" text-anchor="middle" font-size="10.5" fill="#667085">' + mm + "M</text>");
+    }
+    var pts = r.path.map(function (p) { return X(p.month).toFixed(1) + "," + Y(p.cash).toFixed(1); }).join(" ");
+    var lineColor = r.cash.survives_horizon ? "#0d9488" : "#e11d48";
+    out.push('<polyline points="' + pts + '" fill="none" stroke="' + lineColor + '" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>');
+    var last = r.path[r.path.length - 1];
+    out.push('<circle cx="' + X(last.month).toFixed(1) + '" cy="' + Y(last.cash).toFixed(1) + '" r="4.5" fill="' + lineColor + '"/>');
+    out.push('<text x="' + X(last.month).toFixed(1) + '" y="' + (Y(last.cash) - 10).toFixed(1) + '" text-anchor="end" font-size="11.5" font-weight="700" fill="' + lineColor + '">기말 ' + esc(fmtKrwCompact(last.cash)) + "</text>");
+    out.push('<text x="' + (ml + pw / 2).toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" font-size="11.5" fill="#475467">경과 월 (개월)</text>');
+    out.push("</svg>");
+    return out.join("");
+  }
+
+  function svgCliffBar(ratioPct) {
+    var scaleMax = Math.max(130.0, Math.ceil(ratioPct / 10.0) * 10);
+    var width = 180, height = 14;
+    var bw = width * Math.min(ratioPct, scaleMax) / scaleMax;
+    var marker = width * 100.0 / scaleMax;
+    var color = ratioPct > 100 ? "#b42318" : (ratioPct >= 90 ? "#f79009" : "#12b76a");
+    return '<svg viewBox="0 0 ' + width + " " + height + '" width="' + width + '" height="' + height +
+      '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도">' +
+      '<rect x="0" y="1" width="' + width + '" height="12" rx="3" fill="#f2f4f7"/>' +
+      '<rect x="0" y="1" width="' + bw.toFixed(1) + '" height="12" rx="3" fill="' + color + '"/>' +
+      '<line x1="' + marker.toFixed(1) + '" y1="0" x2="' + marker.toFixed(1) + '" y2="' + height + '" stroke="#475467" stroke-width="1.5"/></svg>';
+  }
+
+  // ---------- 렌더 ----------
+  function updateLabels() {
+    var rev = +$("sRevenue").value, rate = +$("sRate").value, cost = +$("sCost").value, cash = +$("sCash").value;
+    $("vRevenue").textContent = (rev > 0 ? "+" : "") + rev + "%";
+    $("vRate").textContent = (rate > 0 ? "+" : "") + rate + "bp" + (rate ? " (+" + (rate / 100).toFixed(2) + "%p)" : "");
+    $("vCost").textContent = (cost > 0 ? "+" : "") + cost + "%";
+    $("vCash").textContent = fmtKrwCompact(cash);
+  }
+
+  function renderSim() {
+    var sc = {
+      id: "custom", name: "사용자 조정", label_ko: "", description: "",
+      revenue_change_pct: +$("sRevenue").value, cost_change_pct: +$("sCost").value,
+      rate_change_bp: +$("sRate").value, inflation_change_pct: 0,
+      salary_change_pct: 0, fx_change_pct: 0
+    };
+    var r = simulate(profile, sc, +$("sCash").value);
+    var horizon = r.horizon_months;
+    var netTone = r.monthly.net_month1 >= 0 ? "pos" : "neg";
+    var verdict = (!r.cash.survives_horizon || r.monthly.net_month1 < 0)
+      ? '<span class="badge bad">현금 소진 위험</span>'
+      : (r.warnings.length ? '<span class="badge warn">주의 필요</span>' : '<span class="badge good">충격 흡수 여유</span>');
+
+    $("simCards").innerHTML =
+      '<div class="sim-tile"><span class="lbl">월 순현금흐름 (1개월차)</span><span class="val ' + netTone + '">' + num(r.monthly.net_month1) + "원</span></div>" +
+      '<div class="sim-tile"><span class="lbl">평균 월 순현금흐름</span><span class="val ' + netTone + '">' + num(r.monthly.avg_net) + "원</span></div>" +
+      '<div class="sim-tile"><span class="lbl">현금 런웨이</span><span class="val">' + esc(runwayText(r)) + "</span></div>" +
+      '<div class="sim-tile"><span class="lbl">기말 현금 (' + horizon + '개월)</span><span class="val">' + esc(fmtKrwCompact(r.cash.end)) + "</span></div>" +
+      '<div class="sim-tile"><span class="lbl">손익분기 매출 여유</span><span class="val">' + r.break_even.buffer_pct.toFixed(1) + "%</span></div>" +
+      '<div class="sim-tile"><span class="lbl">월 부채 서비스 (1개월차)</span><span class="val">' + num(r.monthly.debt_service_month1) + "원</span></div>" +
+      '<div class="sim-tile wide"><span class="lbl">판정</span><span class="val">' + verdict + "</span></div>";
+
+    $("simWarnings").innerHTML = r.warnings.length
+      ? r.warnings.map(function (w) { return "<div class=\"warning-item\">⚠ " + esc(w) + "</div>"; }).join("")
+      : "<div class=\"warning-item\" style=\"background:#ecfdf3;border-color:#abefc6;color:#067647\">경고 없음 — 설정한 충격을 흡수합니다.</div>";
+
+    $("simPath").innerHTML = svgCashPath(r);
+
+    $("simCliffs").innerHTML = "<table><thead><tr><th>절벽 항목</th><th class=\"amount\">연환산 값</th><th class=\"amount\">임계값</th><th>근접도</th><th class=\"amount\">여유</th></tr></thead><tbody>" +
+      r.cliffs.map(function (c) {
+        if (c.ratio_pct === null) {
+          return "<tr><td>" + esc(c.label) + "</td><td class=\"amount\">—</td><td class=\"amount\">—</td><td>측정 불가</td><td class=\"amount\">—</td></tr>";
+        }
+        var cls = c.status === "exceeded" ? "status-exceeded" : (c.status === "near" ? "status-near" : "status-ok");
+        var tag = c.status === "exceeded" ? "초과 ⛔" : (c.status === "near" ? "근접 ⚠" : "여유");
+        return "<tr><td>" + esc(c.label) + "</td><td class=\"amount\">" + num(c.value) + "원</td>" +
+          "<td class=\"amount\">" + num(c.threshold) + "원</td>" +
+          "<td class=\"nowrap\">" + svgCliffBar(c.ratio_pct) + " <span class=\"" + cls + "\">" + c.ratio_pct.toFixed(0) + "% " + tag + "</span></td>" +
+          "<td class=\"amount\">" + (c.gap_krw >= 0 ? "+" : "") + num(c.gap_krw) + "원</td></tr>";
+      }).join("") + "</tbody></table>";
+
+    Array.prototype.forEach.call(document.querySelectorAll("#simPresets .preset-btn"), function (b) {
+      b.classList.toggle("active", b.getAttribute("data-active") === "1");
+    });
+  }
+
+  function applyScenario(sc, presetIdx) {
+    $("sRevenue").value = sc.revenue_change_pct;
+    $("sRate").value = sc.rate_change_bp;
+    $("sCost").value = sc.cost_change_pct;
+    $("sCash").value = profile.cash_reserve_krw;
+    Array.prototype.forEach.call(document.querySelectorAll("#simPresets .preset-btn"), function (b, i) {
+      b.setAttribute("data-active", i === presetIdx ? "1" : "0");
+    });
+    updateLabels();
+    renderSim();
+  }
+
+  // ---------- 프리셋 버튼 ----------
+  $("simPresets").innerHTML = scenarios.map(function (sc, i) {
+    return '<button type="button" class="preset-btn" data-idx="' + i + '" data-active="0" ' +
+      'style="--dot:' + COLORS[i % COLORS.length] + '"><span class="dot"></span>' + esc(sc.label_ko || sc.name) + "</button>";
+  }).join("") + '<button type="button" class="preset-btn ghost" id="simReset">슬라이더 초기화</button>';
+
+  $("simPresets").addEventListener("click", function (ev) {
+    var btn = ev.target.closest ? ev.target.closest("button") : null;
+    if (!btn) return;
+    if (btn.id === "simReset") {
+      $("sRevenue").value = 0; $("sRate").value = 0; $("sCost").value = 0; $("sCash").value = profile.cash_reserve_krw;
+      Array.prototype.forEach.call(document.querySelectorAll("#simPresets .preset-btn"), function (b) { b.setAttribute("data-active", "0"); });
+      updateLabels(); renderSim();
+      return;
+    }
+    var idx = parseInt(btn.getAttribute("data-idx"), 10);
+    if (!isNaN(idx) && scenarios[idx]) applyScenario(scenarios[idx], idx);
+  });
+
+  ["sRevenue", "sRate", "sCost", "sCash"].forEach(function (id) {
+    $(id).addEventListener("input", function () {
+      Array.prototype.forEach.call(document.querySelectorAll("#simPresets .preset-btn"), function (b) { b.setAttribute("data-active", "0"); });
+      updateLabels(); renderSim();
+    });
+  });
+
+  updateLabels();
+  renderSim();
+})();
 """
 
 
@@ -584,6 +926,10 @@ def render_html(results: list[dict], profile: dict) -> str:
     runway_svg = svg_runway_bars(results)
     cash_svg = svg_cash_paths(results)
 
+    scenarios = [r["scenario"] for r in results]
+    profile_payload = json.dumps(profile, ensure_ascii=False).replace("</", "<\\/")
+    scenarios_payload = json.dumps(scenarios, ensure_ascii=False).replace("</", "<\\/")
+
     return f"""<!doctype html>
 <html lang="ko">
 <head>
@@ -602,6 +948,8 @@ def render_html(results: list[dict], profile: dict) -> str:
 </header>
 <main class="wrap">
   <section class="cards">{''.join(cards)}</section>
+
+{SIM_PANEL}
 
   <div class="grid2">
     <section class="panel">
@@ -666,6 +1014,9 @@ def render_html(results: list[dict], profile: dict) -> str:
     <p>이 리포트는 <code>scripts/stress_test.py</code> 가 <code>config/sample_profile.json</code> 과 <code>config/scenarios.json</code> 으로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 실제 개인·사업 데이터가 아닙니다.</p>
   </footer>
 </main>
+<script id="simProfile" type="application/json">{profile_payload}</script>
+<script id="simScenarios" type="application/json">{scenarios_payload}</script>
+<script>{SIM_JS}</script>
 </body>
 </html>
 """
