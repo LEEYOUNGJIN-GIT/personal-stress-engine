@@ -5,7 +5,7 @@
 [![Demo](https://img.shields.io/badge/demo-GitHub%20Pages-0d9488)](https://leeyoungjin-git.github.io/personal-stress-engine/)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-12b76a)
-![Tests](https://img.shields.io/badge/tests-unittest%2019%20passing-12b76a)
+![Tests](https://img.shields.io/badge/tests-unittest%2022%20passing-12b76a)
 ![Data](https://img.shields.io/badge/data-synthetic%20only-12b76a)
 
 **라이브 데모** → <https://leeyoungjin-git.github.io/personal-stress-engine/>
@@ -18,7 +18,16 @@
 | **인터랙티브 슬라이더 4종** | 매출 충격(%) · 금리 인상(bp) · 비용/물가 충격(%) · 시작 현금 보유액을 움직이면 현금 런웨이·손익분기 여유·월별 현금 경로 SVG·절벽 경고가 브라우저에서 즉시 재계산 |
 | **시나리오 프리셋 원클릭** | `config/scenarios.json` 의 4개 시나리오(Baseline / 금리 +150bp / 매출 -30% / 스태그플레이션) 값을 슬라이더에 그대로 채움 |
 | **동일 엔진 이식** | Python `simulate_scenario` 로직을 JavaScript로 그대로 옮겨 서버 없이 동작 (요청 0건) |
-| **테스트** | `python3 -m unittest discover -s tests` — 21개 테스트 (기존 19 + v0.3 2) |
+| **테스트** | `python3 -m unittest discover -s tests` — 22개 테스트 (기존 19 + v0.3 2 + v0.4 공유·관련 데모 1) |
+
+### v0.4 — 시나리오 링크 공유 + Related Open-Source Demos
+
+| 기능 | 설명 |
+|---|---|
+| **시나리오 링크 복사** | 필터 버튼 옆 `시나리오 링크 복사` 를 누르면 현재 슬라이더 값이 담긴 URL(`?rev=-20&rate=100&cost=15&cash=25000000`)을 복사하고 주소표시줄도 갱신 |
+| **URL 쿼리로 재현** | 링크를 열면 쿼리 파라미터를 읽어 슬라이더를 초기화하고 즉시 시뮬레이션 재계산 (범위를 벗어나면 자동 clamp) |
+| **Related Open-Source Demos 바닥글** | 같은 시리즈의 공개 데모 6종 상호 링크 (현재 페이지는 `aria-current` 로 표시) |
+| **모바일 보정** | ≤480px 폭에서 슬라이더 패널·프리셋 버튼 크기를 조정해 가로 스크롤이 없습니다 |
 
 ---
 
@@ -151,7 +160,7 @@ personal-stress-engine/
 ├── scripts/
 │   └── stress_test.py          # 시뮬레이션 엔진 + SVG/HTML 리포트 (stdlib only)
 ├── tests/
-│   └── test_stress.py          # 단위 테스트 19개 (unittest)
+│   └── test_stress.py          # 단위 테스트 22개 (unittest)
 ├── docs/
 │   └── index.html              # 생성된 리포트 (GitHub Pages 루트)
 ├── .gitignore
@@ -165,7 +174,7 @@ personal-stress-engine/
 ```text
 $ python3 -m unittest discover -s tests -v
 ...
-Ran 19 tests in 0.004s
+Ran 22 tests in 0.004s
 
 OK
 ```
@@ -184,6 +193,21 @@ FX 충격, 런웨이 계산(현금 120만·월 −50만 → 2개월), 손익분�
 - [ ] 세금 구조(누진구간·공제) 설정 파일 분리, 부가세 분기 납부 반영
 - [ ] 다중 시나리오 민감도 히트맵
 - [ ] 영어 UI 병기
+
+---
+
+## 관련 오픈소스 데모 (Related Open-Source Demos)
+
+같은 시리즈의 무의존(zero-dependency) 공개 데모 6종입니다 — 모두 GitHub Pages에서 바로 열립니다.
+
+| 데모 | 한 줄 소개 |
+|---|---|
+| [G2B·B2B KPI Dashboard](https://leeyoungjin-git.github.io/g2b-b2b-kpi-template/) | 주간 KPI·실적 대시보드 템플릿 |
+| [ICFR Control Tester](https://leeyoungjin-git.github.io/icfr-control-tester/) | 전표 이상치·SoD 내부통제 테스트 |
+| [Cognitive Ledger](https://leeyoungjin-git.github.io/cognitive-ledger/) | 의사결정 감사로그·인지편향 분석 |
+| **Personal Stress Engine** (이 저장소) | 금리·환율·물가 → 현금흐름 스트레스 테스트 |
+| [Sākṣin Motion Diff](https://leeyoungjin-git.github.io/saksin-motion-diff/) | 프라이버시 우선 모션 델타 라이브러리 |
+| [Yoga Pose Check PoC](https://leeyoungjin-git.github.io/yoga-pose-check-poc/) | 온디바이스 요가 자세 각도 PoC |
 
 ---
 

@@ -216,6 +216,19 @@ class TestCLI(StressTestCase):
         self.assertEqual(scs[3]["revenue_change_pct"], -20)
         self.assertEqual(scs[3]["cost_change_pct"], 15)
 
+    def test_html_v04_share_and_related_demos(self):
+        results = st.run_all(self.profile, self.scenarios)
+        doc = st.render_html(results, self.profile)
+        for needle in ('id="simShareBtn"', 'id="simShareMsg"', "URLSearchParams",
+                       "shareScenario", "applyQueryParams", "replaceState",
+                       "related-demos", "Related Open-Source Demos"):
+            self.assertIn(needle, doc)
+        self.assertIn('href="https://leeyoungjin-git.github.io/personal-stress-engine/" aria-current="page"',
+                      doc)
+        for slug in ("g2b-b2b-kpi-template", "icfr-control-tester", "cognitive-ledger",
+                     "saksin-motion-diff", "yoga-pose-check-poc"):
+            self.assertIn(f"https://leeyoungjin-git.github.io/{slug}/", doc)
+
 
 if __name__ == "__main__":
     unittest.main()

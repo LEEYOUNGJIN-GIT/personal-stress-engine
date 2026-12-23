@@ -10,6 +10,11 @@
   · 터미널 요약 (시나리오별 월 순현금흐름, 현금 런웨이, 손익분기 여유, 절벽 경고)
   · `docs/index.html` — 시나리오 비교 카드 + 인라인 SVG 런웨이 막대 + 현금 경로 차트
 
+v0.4 추가
+  · URL 쿼리 파라미터 공유 (`?rev=-20&rate=100&cost=15&cash=25000000`) + '시나리오 링크 복사' 버튼
+  · Related Open-Source Demos 바닥글 — 6개 공개 데모 상호 링크
+  · 모발일(≤480px) 레이아웃 보정
+
 사용 예:
     python3 scripts/stress_test.py
     python3 scripts/stress_test.py --profile config/sample_profile.json --scenarios config/scenarios.json
@@ -34,6 +39,33 @@ REQUIRED_MONTHLY_KEYS = (
     "salary_net_krw", "business_revenue_krw", "business_cost_krw",
     "living_cost_krw", "tax_reserve_krw", "health_insurance_krw",
 )
+
+DEMO_BASE = "https://leeyoungjin-git.github.io/"
+SISTER_DEMOS = [
+    ("g2b-b2b-kpi-template", "G2B·B2B KPI Dashboard", "주간 KPI·실적 대시보드 템플릿"),
+    ("icfr-control-tester", "ICFR Control Tester", "전표 이상치·SoD 내부통제 테스트"),
+    ("cognitive-ledger", "Cognitive Ledger", "의사결정 감사로그·인지편향 분석"),
+    ("personal-stress-engine", "Personal Stress Engine", "금리·환율·물가 → 현금흐름 스트레스 테스트"),
+    ("saksin-motion-diff", "Sākṣin Motion Diff", "프라이버시 우선 모션 델타 라이브러리"),
+    ("yoga-pose-check-poc", "Yoga Pose Check PoC", "온디바이스 요가 자세 각도 PoC"),
+]
+
+
+def related_demos_nav(current: str) -> str:
+    """모든 공개 데모가 공유하는 'Related Open-Source Demos' 바닥글."""
+    items = []
+    for slug, name, desc in SISTER_DEMOS:
+        cur = ' aria-current="page"' if slug == current else ""
+        items.append(
+            f'<li><a href="{DEMO_BASE}{slug}/"{cur} title="{html.escape(desc)}">{html.escape(name)}</a></li>'
+        )
+    return (
+        '<nav class="related-demos" aria-label="Related Open-Source Demos">\n'
+        '    <p class="rd-title">Related Open-Source Demos</p>\n'
+        '    <p class="rd-sub">같은 시리즈의 다른 오픈소스 데모 6종 — 모두 표준 라이브러리만 쓰는 무의존(zero-dependency) 데모입니다.</p>\n'
+        '    <ul class="rd-list">' + "".join(items) + '</ul>\n'
+        '  </nav>'
+    )
 SCENARIO_DEFAULTS = {
     "revenue_change_pct": 0.0,
     "cost_change_pct": 0.0,
@@ -517,6 +549,18 @@ code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
 .sim-tile .val.pos{color:#067647}
 .sim-tile .val.neg{color:#b42318}
 .chart-title{margin:14px 0 4px;font-size:13px;font-weight:700;color:#344054}
+.sim-share{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-6px 0 14px}
+.sim-share-msg{font-size:12px;color:#0f766e;word-break:break-all}
+.related-demos{margin:4px 0 0;padding:14px 16px;border:1px solid #e4e7ec;border-radius:14px;background:#fff}
+.related-demos .rd-title{margin:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085}
+.related-demos .rd-sub{margin:4px 0 10px;font-size:12px;color:#667085}
+.related-demos .rd-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.related-demos a{display:inline-block;text-decoration:none;color:#344054;border:1px solid #e4e7ec;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;line-height:1.35}
+.related-demos a:hover{border-color:#475467;color:#101828}
+.related-demos a[aria-current="page"]{background:#101828;border-color:#101828;color:#fff}
+@media (max-width:480px){.top h1{font-size:22px}.panel{padding:16px 14px}.card .value{font-size:21px}.sim-controls{padding:12px}.preset-btn{padding:5px 11px;font-size:12px}}
+@media (max-width:420px){.related-demos{padding:12px}.related-demos .rd-sub{font-size:11.5px}.related-demos a{font-size:11.5px;padding:4px 9px}}
+@media print{body{background:#fff}.top{background:#fff;color:#101828;padding:14px 0 10px;border-bottom:2px solid #101828}.top .eyebrow,.top .lead{color:#475467}.related-demos{display:none!important}.panel,.card{box-shadow:none;border-color:#98a2b3;break-inside:avoid}main{padding:12px 0}.table-wrap{overflow:visible}}
 """
 
 
@@ -525,6 +569,10 @@ SIM_PANEL = """
     <h2>인터랙티브 시나리오 시뮬레이터 <span class="tag">브라우저에서 즉시 계산</span></h2>
     <p class="note" style="margin-top:0">슬라이더를 움직이면 현금 런웨이 · 손익분기 여유 · 월별 현금 경로 · 절벽 경고가 바로 다시 계산됩니다. 프리셋 버튼은 config/scenarios.json 의 4개 시나리오 값을 그대로 채웁니다. (모든 계산은 이 브라우저 안에서만, 합성 프로필 기준)</p>
     <div class="preset-row" id="simPresets"></div>
+    <div class="sim-share">
+      <button type="button" class="preset-btn" id="simShareBtn" title="현재 슬라이더 값을 URL 쿼리 파라미터로 담아 링크를 복사합니다">시나리오 링크 복사</button>
+      <span class="sim-share-msg" id="simShareMsg" role="status" aria-live="polite"></span>
+    </div>
     <div class="sim-grid">
       <div class="sim-controls">
         <label class="slider-row"><span>매출 충격 (Revenue shock)</span><span class="slider-val" id="vRevenue">0%</span>
@@ -834,6 +882,41 @@ SIM_JS = r"""
     });
   });
 
+  // ---------- URL 쿼리 파라미터 공유 (v0.4) ----------
+  function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function applyQueryParams() {
+    if (typeof URLSearchParams === "undefined") return false;
+    var qs = new URLSearchParams(window.location.search);
+    if (!qs.has("rev") && !qs.has("rate") && !qs.has("cost") && !qs.has("cash")) return false;
+    var revEl = $("sRevenue"), rateEl = $("sRate"), costEl = $("sCost"), cashEl = $("sCash");
+    if (qs.has("rev")) revEl.value = clampNum(parseInt(qs.get("rev"), 10) || 0, +revEl.min, +revEl.max);
+    if (qs.has("rate")) rateEl.value = clampNum(parseInt(qs.get("rate"), 10) || 0, +rateEl.min, +rateEl.max);
+    if (qs.has("cost")) costEl.value = clampNum(parseInt(qs.get("cost"), 10) || 0, +costEl.min, +costEl.max);
+    if (qs.has("cash")) cashEl.value = clampNum(parseInt(qs.get("cash"), 10) || 0, +cashEl.min, +cashEl.max);
+    return true;
+  }
+
+  function shareScenario() {
+    var rev = +$("sRevenue").value, rate = +$("sRate").value, cost = +$("sCost").value, cash = +$("sCash").value;
+    var qs = "?rev=" + rev + "&rate=" + rate + "&cost=" + cost + "&cash=" + cash;
+    var url = window.location.origin + window.location.pathname + qs;
+    var msg = $("simShareMsg");
+    if (window.history && window.history.replaceState) window.history.replaceState(null, "", qs);
+    function done(ok) {
+      if (!msg) return;
+      msg.textContent = (ok ? "시나리오 링크를 복사했습니다: " : "복사 권한이 없어 링크를 표시합니다 — 직접 복사하세요: ") + url;
+    }
+    if (msg) msg.textContent = "링크: " + url;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); });
+    } else { done(false); }
+  }
+
+  var shareBtn = $("simShareBtn");
+  if (shareBtn) shareBtn.addEventListener("click", shareScenario);
+
+  applyQueryParams();
   updateLabels();
   renderSim();
 })();
@@ -941,7 +1024,7 @@ def render_html(results: list[dict], profile: dict) -> str:
 <body>
 <header class="top">
   <div class="wrap">
-    <p class="eyebrow">Macro-to-Personal Stress Tester — synthetic profile</p>
+    <p class="eyebrow">Macro-to-Personal Stress Tester — synthetic profile · v0.4</p>
     <h1>금리·매출·물가 충격을 내 현금흐름에 투영하기 <span class="tag">합성 프로필</span></h1>
     <p class="lead">FRED·ECOS 같은 거시 모니터링을 개인·소상공인 현금흐름으로 번역합니다. 시나리오 4개 × {horizon}개월 월 단위 시뮬레이션 — 모든 수치는 합성(synthetic) 플레이스홀더입니다.</p>
   </div>
@@ -1010,8 +1093,9 @@ def render_html(results: list[dict], profile: dict) -> str:
     <p class="note">이 리포트는 재무·세무 조언이 아니며, 합성 프로필을 이용한 개념 시뮬레이션입니다. 실제 세법·보험·대출 조건은 전문가와 확인하세요.</p>
   </section>
 
+  {related_demos_nav("personal-stress-engine")}
   <footer>
-    <p>이 리포트는 <code>scripts/stress_test.py</code> 가 <code>config/sample_profile.json</code> 과 <code>config/scenarios.json</code> 으로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 실제 개인·사업 데이터가 아닙니다.</p>
+    <p>이 리포트는 <code>scripts/stress_test.py</code> 가 <code>config/sample_profile.json</code> 과 <code>config/scenarios.json</code> 으로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 실제 개인·사업 데이터가 아닙니다. 슬라이더 값은 <strong>시나리오 링크 복사</strong>로 URL에 담아 공유할 수 있습니다.</p>
   </footer>
 </main>
 <script id="simProfile" type="application/json">{profile_payload}</script>
