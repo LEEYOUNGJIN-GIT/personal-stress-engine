@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Macro-to-Personal Stress Test — 4 시나리오 리포트</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;background:#f5f7fb;color:#101828;line-height:1.5}
+.top{background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 55%,#0d9488 100%);color:#fff;padding:30px 0 26px}
+.wrap{width:min(1160px,94vw);margin:0 auto}
+.eyebrow{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#99f6e4;font-weight:600}
+.top h1{margin:0;font-size:27px;letter-spacing:-.01em}
+.top .lead{margin:8px 0 0;color:#cbd5e1;font-size:13.5px;max-width:800px}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);font-size:11px;font-weight:700;margin-left:6px;vertical-align:middle}
+main{padding:22px 0 48px;display:flex;flex-direction:column;gap:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.card{background:#fff;border:1px solid #e4e7ec;border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(16,24,40,.04);border-top:4px solid var(--accent,#2f5df5)}
+.card h3{margin:0;font-size:15px}
+.card .desc{margin:4px 0 10px;font-size:12px;color:#667085;min-height:32px}
+.metric{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:4px 0;border-bottom:1px dashed #eaecf0}
+.metric:last-of-type{border-bottom:none}
+.metric span:first-child{color:#667085}
+.metric span:last-child{font-weight:700;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;margin-top:10px}
+.badge.good{background:#e7f6ee;color:#067647}
+.badge.warn{background:#fef4e6;color:#b54708}
+.badge.bad{background:#fdecea;color:#b42318}
+.panel{background:#fff;border:1px solid #e4e7ec;border-radius:16px;padding:20px 22px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.panel h2{margin:0 0 12px;font-size:16px;letter-spacing:-.01em}
+.grid2{display:grid;grid-template-columns:1.05fr .95fr;gap:16px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;border-bottom:1px solid #eaecf0;text-align:left;vertical-align:top}
+th{font-size:12px;color:#667085;font-weight:600;background:#f9fafb;white-space:nowrap}
+th.amount,td.amount{text-align:right;white-space:nowrap}
+td.nowrap{white-space:nowrap}
+.pos{color:#067647;font-weight:700}
+.neg{color:#b42318;font-weight:700}
+.status-ok{color:#067647;font-weight:700}
+.status-near{color:#b54708;font-weight:700}
+.status-exceeded{color:#b42318;font-weight:700}
+.note{margin:10px 0 0;font-size:12px;color:#667085}
+.warning-item{font-size:12.5px;color:#93370d;background:#fffaeb;border:1px solid #fedf89;border-radius:8px;padding:6px 10px;margin:4px 0}
+footer{color:#667085;font-size:12px}
+code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">Macro-to-Personal Stress Tester — synthetic profile</p>
+    <h1>금리·매출·물가 충격을 내 현금흐름에 투영하기 <span class="tag">합성 프로필</span></h1>
+    <p class="lead">FRED·ECOS 같은 거시 모니터링을 개인·소상공인 현금흐름으로 번역합니다. 시나리오 4개 × 24개월 월 단위 시뮬레이션 — 모든 수치는 합성(synthetic) 플레이스홀더입니다.</p>
+  </div>
+</header>
+<main class="wrap">
+  <section class="cards">
+      <div class="card" style="--accent:#2f5df5">
+        <h3>Baseline</h3>
+        <p class="desc">기준 (충격 없음) — 현재 수준이 그대로 유지된다고 가정</p>
+        <div class="metric"><span>월 순현금흐름 (1개월차)</span><span class="pos">1,520,000원</span></div>
+        <div class="metric"><span>평균 월 순현금흐름</span><span class="pos">1,433,421원</span></div>
+        <div class="metric"><span>현금 런웨이</span><span>24개월+ (지속 가능)</span></div>
+        <div class="metric"><span>기말 현금 (24개월)</span><span>5,440만 원</span></div>
+        <div class="metric"><span>손익분기 매출 여유</span><span>60.8%</span></div>
+        <span class="badge warn">주의 필요</span>
+      </div>
+      <div class="card" style="--accent:#7c3aed">
+        <h3>Rate Hike +150bp</h3>
+        <p class="desc">금리 인상 +150bp — 부채 금리가 1.5%p 상승 (변동금리 가정, 원금 상환 일정은 유지)</p>
+        <div class="metric"><span>월 순현금흐름 (1개월차)</span><span class="pos">1,482,500원</span></div>
+        <div class="metric"><span>평균 월 순현금흐름</span><span class="pos">1,402,386원</span></div>
+        <div class="metric"><span>현금 런웨이</span><span>24개월+ (지속 가능)</span></div>
+        <div class="metric"><span>기말 현금 (24개월)</span><span>5,366만 원</span></div>
+        <div class="metric"><span>손익분기 매출 여유</span><span>59.3%</span></div>
+        <span class="badge warn">주의 필요</span>
+      </div>
+      <div class="card" style="--accent:#f79009">
+        <h3>Revenue Shock -30%</h3>
+        <p class="desc">매출 충격 -30% — 사업 매출이 30% 감소</p>
+        <div class="metric"><span>월 순현금흐름 (1개월차)</span><span class="pos">770,000원</span></div>
+        <div class="metric"><span>평균 월 순현금흐름</span><span class="pos">683,421원</span></div>
+        <div class="metric"><span>현금 런웨이</span><span>24개월+ (지속 가능)</span></div>
+        <div class="metric"><span>기말 현금 (24개월)</span><span>3,640만 원</span></div>
+        <div class="metric"><span>손익분기 매출 여유</span><span>44.0%</span></div>
+        <span class="badge good">충격 흡수 여유</span>
+      </div>
+      <div class="card" style="--accent:#e11d48">
+        <h3>Stagflation</h3>
+        <p class="desc">스태그플레이션 (매출 -20% · 비용 +15% · 금리 +100bp) — 매출 20% 감소, 비용 15% 상승, 금리 1.0%p 상승, 물가 상승률 +3.0%p</p>
+        <div class="metric"><span>월 순현금흐름 (1개월차)</span><span class="pos">455,000원</span></div>
+        <div class="metric"><span>평균 월 순현금흐름</span><span class="pos">239,264원</span></div>
+        <div class="metric"><span>현금 런웨이</span><span>24개월+ (지속 가능)</span></div>
+        <div class="metric"><span>기말 현금 (24개월)</span><span>2,574만 원</span></div>
+        <div class="metric"><span>손익분기 매출 여유</span><span>22.8%</span></div>
+        <span class="badge good">충격 흡수 여유</span>
+      </div></section>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2>현금 런웨이 (개월)</h2>
+      <svg viewBox="0 0 600 216" width="100%" role="img" aria-label="시나리오별 현금 런웨이 막대" xmlns="http://www.w3.org/2000/svg"><line x1="190.0" y1="10" x2="190.0" y2="190" stroke="#e4e7ec" stroke-width="1"/><text x="190.0" y="206" text-anchor="middle" font-size="10.5" fill="#667085">0개월</text><line x1="265.0" y1="10" x2="265.0" y2="190" stroke="#e4e7ec" stroke-width="1"/><text x="265.0" y="206" text-anchor="middle" font-size="10.5" fill="#667085">6개월</text><line x1="340.0" y1="10" x2="340.0" y2="190" stroke="#e4e7ec" stroke-width="1"/><text x="340.0" y="206" text-anchor="middle" font-size="10.5" fill="#667085">12개월</text><line x1="415.0" y1="10" x2="415.0" y2="190" stroke="#e4e7ec" stroke-width="1"/><text x="415.0" y="206" text-anchor="middle" font-size="10.5" fill="#667085">18개월</text><line x1="490.0" y1="10" x2="490.0" y2="190" stroke="#e4e7ec" stroke-width="1"/><text x="490.0" y="206" text-anchor="middle" font-size="10.5" fill="#667085">24개월</text><text x="180" y="39" text-anchor="end" font-size="12" font-weight="600" fill="#344054">Baseline</text><rect x="190" y="24" width="300" height="20" rx="4" fill="#f2f4f7"/><rect x="190" y="24" width="300.0" height="20" rx="4" fill="#2f5df5"/><text x="496.0" y="39" font-size="11.5" font-weight="700" fill="#2f5df5">24개월+ 지속</text><text x="180" y="83" text-anchor="end" font-size="12" font-weight="600" fill="#344054">Rate Hike +150bp</text><rect x="190" y="68" width="300" height="20" rx="4" fill="#f2f4f7"/><rect x="190" y="68" width="300.0" height="20" rx="4" fill="#7c3aed"/><text x="496.0" y="83" font-size="11.5" font-weight="700" fill="#7c3aed">24개월+ 지속</text><text x="180" y="127" text-anchor="end" font-size="12" font-weight="600" fill="#344054">Revenue Shock -30%</text><rect x="190" y="112" width="300" height="20" rx="4" fill="#f2f4f7"/><rect x="190" y="112" width="300.0" height="20" rx="4" fill="#f79009"/><text x="496.0" y="127" font-size="11.5" font-weight="700" fill="#f79009">24개월+ 지속</text><text x="180" y="171" text-anchor="end" font-size="12" font-weight="600" fill="#344054">Stagflation</text><rect x="190" y="156" width="300" height="20" rx="4" fill="#f2f4f7"/><rect x="190" y="156" width="300.0" height="20" rx="4" fill="#e11d48"/><text x="496.0" y="171" font-size="11.5" font-weight="700" fill="#e11d48">24개월+ 지속</text></svg>
+      <p class="note">막대가 지평(24개월) 끝까지 닿으면 “24개월+ 지속 가능”을 뜻합니다.</p>
+    </section>
+    <section class="panel">
+      <h2>절벽(cliff) 근접 경고</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>시나리오</th><th>절벽 항목 (예시 임계값)</th><th class="amount">연환산 값</th><th class="amount">임계값</th><th>근접도</th><th class="amount">여유</th></tr></thead>
+          <tbody><tr><td rowspan='3' class='nowrap'><strong>Baseline</strong></td><td>누진세율 구간 경계 — 연 소득 (예시)</td><td class='amount'>13,200,000원</td><td class='amount'>14,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="130.5" height="12" rx="3" fill="#f79009"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-near'>94% 근접 ⚠</span></td><td class='amount'>+800,000원</td></tr><tr><td>건강보험 피부양자 소득 기준 (예시)</td><td class='amount'>13,200,000원</td><td class='amount'>20,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="91.4" height="12" rx="3" fill="#12b76a"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-ok'>66% 여유</span></td><td class='amount'>+6,800,000원</td></tr><tr><td>간이과세자 배제 기준 — 연 공급가액 (예시)</td><td class='amount'>30,000,000원</td><td class='amount'>104,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="39.9" height="12" rx="3" fill="#12b76a"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-ok'>29% 여유</span></td><td class='amount'>+74,000,000원</td></tr><tr><td rowspan='3' class='nowrap'><strong>Rate Hike +150bp</strong></td><td>누진세율 구간 경계 — 연 소득 (예시)</td><td class='amount'>13,200,000원</td><td class='amount'>14,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="130.5" height="12" rx="3" fill="#f79009"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-near'>94% 근접 ⚠</span></td><td class='amount'>+800,000원</td></tr><tr><td>건강보험 피부양자 소득 기준 (예시)</td><td class='amount'>13,200,000원</td><td class='amount'>20,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="91.4" height="12" rx="3" fill="#12b76a"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-ok'>66% 여유</span></td><td class='amount'>+6,800,000원</td></tr><tr><td>간이과세자 배제 기준 — 연 공급가액 (예시)</td><td class='amount'>30,000,000원</td><td class='amount'>104,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="39.9" height="12" rx="3" fill="#12b76a"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-ok'>29% 여유</span></td><td class='amount'>+74,000,000원</td></tr><tr><td rowspan='3' class='nowrap'><strong>Revenue Shock -30%</strong></td><td>누진세율 구간 경계 — 연 소득 (예시)</td><td class='amount'>4,200,000원</td><td class='amount'>14,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="41.5" height="12" rx="3" fill="#12b76a"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-ok'>30% 여유</span></td><td class='amount'>+9,800,000원</td></tr><tr><td>건강보험 피부양자 소득 기준 (예시)</td><td class='amount'>4,200,000원</td><td class='amount'>20,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="29.1" height="12" rx="3" fill="#12b76a"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-ok'>21% 여유</span></td><td class='amount'>+15,800,000원</td></tr><tr><td>간이과세자 배제 기준 — 연 공급가액 (예시)</td><td class='amount'>21,000,000원</td><td class='amount'>104,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="28.0" height="12" rx="3" fill="#12b76a"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-ok'>20% 여유</span></td><td class='amount'>+83,000,000원</td></tr><tr><td rowspan='3' class='nowrap'><strong>Stagflation</strong></td><td>누진세율 구간 경계 — 연 소득 (예시)</td><td class='amount'>4,680,000원</td><td class='amount'>14,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="46.3" height="12" rx="3" fill="#12b76a"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-ok'>33% 여유</span></td><td class='amount'>+9,320,000원</td></tr><tr><td>건강보험 피부양자 소득 기준 (예시)</td><td class='amount'>4,680,000원</td><td class='amount'>20,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="32.4" height="12" rx="3" fill="#12b76a"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-ok'>23% 여유</span></td><td class='amount'>+15,320,000원</td></tr><tr><td>간이과세자 배제 기준 — 연 공급가액 (예시)</td><td class='amount'>24,000,000원</td><td class='amount'>104,000,000원</td><td class='nowrap'><svg viewBox="0 0 180 14" width="180" height="14" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="임계값 근접도"><rect x="0" y="1" width="180" height="12" rx="3" fill="#f2f4f7"/><rect x="0" y="1" width="32.0" height="12" rx="3" fill="#12b76a"/><line x1="138.5" y1="0" x2="138.5" y2="14" stroke="#475467" stroke-width="1.5"/></svg> <span class='status-ok'>23% 여유</span></td><td class='amount'>+80,000,000원</td></tr></tbody>
+        </table>
+      </div>
+      <p class="note">임계값은 모두 <strong>예시·설정값</strong>이며 config에서 교체할 수 있습니다. 제도 기준은 변경될 수 있습니다.</p>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>현금 잔고 경로 (24개월)</h2>
+    <svg viewBox="0 0 960 340" width="100%" role="img" aria-label="시나리오별 현금 잔고 경로" xmlns="http://www.w3.org/2000/svg"><line x1="76" y1="302.0" x2="942" y2="302.0" stroke="#eef0f3" stroke-width="1"/><text x="68" y="306.0" text-anchor="end" font-size="10.5" fill="#667085">-435만 원</text><line x1="76" y1="237.5" x2="942" y2="237.5" stroke="#eef0f3" stroke-width="1"/><text x="68" y="241.5" text-anchor="end" font-size="10.5" fill="#667085">1,142만 원</text><line x1="76" y1="173.0" x2="942" y2="173.0" stroke="#eef0f3" stroke-width="1"/><text x="68" y="177.0" text-anchor="end" font-size="10.5" fill="#667085">2,720만 원</text><line x1="76" y1="108.5" x2="942" y2="108.5" stroke="#eef0f3" stroke-width="1"/><text x="68" y="112.5" text-anchor="end" font-size="10.5" fill="#667085">4,298만 원</text><line x1="76" y1="44.0" x2="942" y2="44.0" stroke="#eef0f3" stroke-width="1"/><text x="68" y="48.0" text-anchor="end" font-size="10.5" fill="#667085">5,875만 원</text><line x1="76" y1="284.2" x2="942" y2="284.2" stroke="#b42318" stroke-width="1.2" stroke-dasharray="5 4"/><text x="76.0" y="320" text-anchor="middle" font-size="10.5" fill="#667085">0M</text><text x="220.3" y="320" text-anchor="middle" font-size="10.5" fill="#667085">4M</text><text x="364.7" y="320" text-anchor="middle" font-size="10.5" fill="#667085">8M</text><text x="509.0" y="320" text-anchor="middle" font-size="10.5" fill="#667085">12M</text><text x="653.3" y="320" text-anchor="middle" font-size="10.5" fill="#667085">16M</text><text x="797.7" y="320" text-anchor="middle" font-size="10.5" fill="#667085">20M</text><text x="942.0" y="320" text-anchor="middle" font-size="10.5" fill="#667085">24M</text><polyline points="76.0,202.4 112.1,196.2 148.2,190.0 184.2,183.9 220.3,177.8 256.4,171.7 292.5,165.6 328.6,159.6 364.7,153.6 400.8,147.6 436.8,141.7 472.9,135.8 509.0,129.9 545.1,124.0 581.2,118.2 617.2,112.4 653.3,106.7 689.4,101.0 725.5,95.3 761.6,89.6 797.7,84.0 833.8,78.4 869.8,72.8 905.9,67.3 942.0,61.8" fill="none" stroke="#2f5df5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="76.0,202.4 112.1,196.4 148.2,190.3 184.2,184.3 220.3,178.4 256.4,172.4 292.5,166.5 328.6,160.6 364.7,154.7 400.8,148.9 436.8,143.1 472.9,137.3 509.0,131.6 545.1,125.9 581.2,120.2 617.2,114.5 653.3,108.9 689.4,103.3 725.5,97.7 761.6,92.1 797.7,86.6 833.8,81.1 869.8,75.7 905.9,70.2 942.0,64.8" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="76.0,202.4 112.1,199.3 148.2,196.2 184.2,193.1 220.3,190.0 256.4,187.0 292.5,184.0 328.6,181.0 364.7,178.1 400.8,175.2 436.8,172.3 472.9,169.5 509.0,166.7 545.1,163.9 581.2,161.1 617.2,158.4 653.3,155.7 689.4,153.1 725.5,150.5 761.6,147.9 797.7,145.3 833.8,142.8 869.8,140.3 905.9,137.8 942.0,135.4" fill="none" stroke="#f79009" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="76.0,202.4 112.1,200.6 148.2,198.8 184.2,197.1 220.3,195.4 256.4,193.9 292.5,192.4 328.6,191.0 364.7,189.7 400.8,188.4 436.8,187.2 472.9,186.1 509.0,185.1 545.1,184.1 581.2,183.3 617.2,182.5 653.3,181.8 689.4,181.1 725.5,180.6 761.6,180.1 797.7,179.7 833.8,179.4 869.8,179.2 905.9,179.0 942.0,179.0" fill="none" stroke="#e11d48" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="76" y="12" width="12" height="12" rx="2" fill="#2f5df5"/><text x="93" y="22" font-size="11.5" fill="#344054">Baseline</text><rect x="163.8" y="12" width="12" height="12" rx="2" fill="#7c3aed"/><text x="180.8" y="22" font-size="11.5" fill="#344054">Rate Hike +150bp</text><rect x="304.4" y="12" width="12" height="12" rx="2" fill="#f79009"/><text x="321.4" y="22" font-size="11.5" fill="#344054">Revenue Shock -30%</text><rect x="458.2" y="12" width="12" height="12" rx="2" fill="#e11d48"/><text x="475.2" y="22" font-size="11.5" fill="#344054">Stagflation</text><text x="509.0" y="334" text-anchor="middle" font-size="11.5" fill="#475467">경과 월 (개월)</text></svg>
+    <p class="note">0 미만으로 내려가면 보유 현금이 소진된 시점입니다(붉은 점선 = 0원).</p>
+  </section>
+
+  <section class="panel">
+    <h2>시나리오 비교표</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>시나리오</th><th class="amount">월 순현금 (1M)</th><th class="amount">평균 월 순현금</th>
+          <th>런웨이</th><th class="amount">기말 현금</th><th class="amount">최저 현금</th>
+          <th class="amount">손익분기 여유</th><th class="amount">월 부채 서비스 (1M)</th>
+          <th class="amount">연간 사업 매출</th><th class="amount">연간 사업 소득</th>
+        </tr></thead>
+        <tbody><tr><td class='nowrap'><strong>Baseline</strong></td><td class='amount'>1,520,000원</td><td class='amount'>1,433,421원</td><td class='nowrap'>24개월+ (지속 가능)</td><td class='amount'>54,402,094원</td><td class='amount'>20,000,000원</td><td class='amount'>1,520,000원<br><span style='color:#667085;font-size:11px'>60.8%</span></td><td class='amount'>550,000원</td><td class='amount'>30,000,000원</td><td class='amount'>13,200,000원</td></tr><tr><td class='nowrap'><strong>Rate Hike +150bp</strong></td><td class='amount'>1,482,500원</td><td class='amount'>1,402,386원</td><td class='nowrap'>24개월+ (지속 가능)</td><td class='amount'>53,657,265원</td><td class='amount'>20,000,000원</td><td class='amount'>1,482,500원<br><span style='color:#667085;font-size:11px'>59.3%</span></td><td class='amount'>587,500원</td><td class='amount'>30,000,000원</td><td class='amount'>13,200,000원</td></tr><tr><td class='nowrap'><strong>Revenue Shock -30%</strong></td><td class='amount'>770,000원</td><td class='amount'>683,421원</td><td class='nowrap'>24개월+ (지속 가능)</td><td class='amount'>36,402,094원</td><td class='amount'>20,000,000원</td><td class='amount'>770,000원<br><span style='color:#667085;font-size:11px'>44.0%</span></td><td class='amount'>550,000원</td><td class='amount'>21,000,000원</td><td class='amount'>4,200,000원</td></tr><tr><td class='nowrap'><strong>Stagflation</strong></td><td class='amount'>455,000원</td><td class='amount'>239,264원</td><td class='nowrap'>24개월+ (지속 가능)</td><td class='amount'>25,742,346원</td><td class='amount'>20,000,000원</td><td class='amount'>455,000원<br><span style='color:#667085;font-size:11px'>22.8%</span></td><td class='amount'>575,000원</td><td class='amount'>24,000,000원</td><td class='amount'>4,680,000원</td></tr></tbody>
+      </table>
+    </div>
+    <p class="note">모든 값은 합성 프로필 기준이며 원화(KRW) 단위입니다.</p>
+  </section>
+
+  <section class="panel">
+    <h2>경고 요약</h2>
+    <h3 style='margin:12px 0 4px;font-size:13px'>Baseline</h3><div class='warning-item'>⚠ 누진세율 구간 경계 — 연 소득 (예시): 임계값의 94% — 여유 800,000원</div><h3 style='margin:12px 0 4px;font-size:13px'>Rate Hike +150bp</h3><div class='warning-item'>⚠ 누진세율 구간 경계 — 연 소득 (예시): 임계값의 94% — 여유 800,000원</div>
+  </section>
+
+  <section class="panel">
+    <h2>계산 방법론</h2>
+    <ul style="margin:0;padding-left:18px;font-size:13px;color:#344054">
+      <li><strong>월 순현금흐름</strong> = 순급여 + 사업 매출 − 사업 비용 − 생활비 − 부채 상환 − 세금 적립 − 보험료.
+        사업 비용·생활비는 기준 물가 상승률(연 2.5%)로 매월 복리 상승합니다.</li>
+      <li><strong>현금 런웨이</strong> = 보유 현금이 0 미만으로 떨어지기 전까지 버틸 수 있는 개월 수. 기간 내 소진되지 않으면 “24개월+ (지속 가능)”으로 표시합니다.</li>
+      <li><strong>손익분기 매출 여유</strong> = (현재 매출 − 월 순현금흐름이 0이 되는 매출) ÷ 현재 매출. 양수면 매출이 그만큼 줄어도 1개월차 흑자 유지.</li>
+      <li><strong>금리 충격</strong> = 변동금리 가정. 상승분만큼 월 상환액이 늘고 원금 상환 일정은 유지됩니다(추가 이자 = 잔액 × 금리변화 ÷ 12).</li>
+      <li><strong>절벽(cliff) 근접도</strong> = 연환산 지표 ÷ 설정 임계값. 90% 이상이면 “근접”, 100% 초과면 “초과”.</li>
+      <li><strong>환율(FX)</strong> — 시나리오의 <code>fx_change_pct</code> 와 프로필의 <code>fx_linked_cost_share_pct</code>(비용 중 FX 연동 비중)로 지원합니다. 기본 4개 시나리오에서는 0입니다.</li>
+    </ul>
+    <p class="note">이 리포트는 재무·세무 조언이 아니며, 합성 프로필을 이용한 개념 시뮬레이션입니다. 실제 세법·보험·대출 조건은 전문가와 확인하세요.</p>
+  </section>
+
+  <footer>
+    <p>이 리포트는 <code>scripts/stress_test.py</code> 가 <code>config/sample_profile.json</code> 과 <code>config/scenarios.json</code> 으로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 실제 개인·사업 데이터가 아닙니다.</p>
+  </footer>
+</main>
+</body>
+</html>

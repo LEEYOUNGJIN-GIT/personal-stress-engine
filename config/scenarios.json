@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "note": "시나리오는 이 파일에서 자유롭게 추가·수정할 수 있습니다. 변화율(%)은 기준 profile 대비, 금리는 basis point(100bp = 1.0%p).",
+  "scenarios": [
+    {
+      "id": "baseline",
+      "name": "Baseline",
+      "label_ko": "기준 (충격 없음)",
+      "description": "현재 수준이 그대로 유지된다고 가정",
+      "revenue_change_pct": 0,
+      "cost_change_pct": 0,
+      "rate_change_bp": 0,
+      "inflation_change_pct": 0,
+      "salary_change_pct": 0,
+      "fx_change_pct": 0
+    },
+    {
+      "id": "rate_hike_150bp",
+      "name": "Rate Hike +150bp",
+      "label_ko": "금리 인상 +150bp",
+      "description": "부채 금리가 1.5%p 상승 (변동금리 가정, 원금 상환 일정은 유지)",
+      "revenue_change_pct": 0,
+      "cost_change_pct": 0,
+      "rate_change_bp": 150,
+      "inflation_change_pct": 0,
+      "salary_change_pct": 0,
+      "fx_change_pct": 0
+    },
+    {
+      "id": "revenue_shock_30",
+      "name": "Revenue Shock -30%",
+      "label_ko": "매출 충격 -30%",
+      "description": "사업 매출이 30% 감소",
+      "revenue_change_pct": -30,
+      "cost_change_pct": 0,
+      "rate_change_bp": 0,
+      "inflation_change_pct": 0,
+      "salary_change_pct": 0,
+      "fx_change_pct": 0
+    },
+    {
+      "id": "stagflation",
+      "name": "Stagflation",
+      "label_ko": "스태그플레이션 (매출 -20% · 비용 +15% · 금리 +100bp)",
+      "description": "매출 20% 감소, 비용 15% 상승, 금리 1.0%p 상승, 물가 상승률 +3.0%p",
+      "revenue_change_pct": -20,
+      "cost_change_pct": 15,
+      "rate_change_bp": 100,
+      "inflation_change_pct": 3.0,
+      "salary_change_pct": 0,
+      "fx_change_pct": 0
+    }
+  ]
+}

@@ -1,0 +1,194 @@
+"""tests/test_stress.py — personal-stress-engine 단위 테스트 (표준 unittest)."""
+from __future__ import annotations
+
+import contextlib
+import copy
+import importlib.util
+import io
+import sys
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = REPO_ROOT / "scripts" / "stress_test.py"
+
+
+def _load_module():
+    spec = importlib.util.spec_from_file_location("stress_test", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    return mod
+
+
+st = _load_module()
+
+
+class StressTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.profile = st.load_profile(REPO_ROOT / "config" / "sample_profile.json")
+        cls.scenarios = st.load_scenarios(REPO_ROOT / "config" / "scenarios.json")
+        cls.by_id = {s["id"]: s for s in cls.scenarios}
+
+    def run_scenario(self, sid: str, profile: dict | None = None) -> dict:
+        return st.simulate_scenario(profile or self.profile, self.by_id[sid])
+
+
+class TestLoading(StressTestCase):
+    def test_four_scenarios_named(self):
+        ids = [s["id"] for s in self.scenarios]
+        self.assertEqual(ids, ["baseline", "rate_hike_150bp", "revenue_shock_30", "stagflation"])
+
+    def test_scenario_defaults(self):
+        custom = {"id": "custom"}
+        # load_scenarios merges defaults, simulate needs full keys → simulate custom via defaults
+        p = copy.deepcopy(self.profile)
+        sc = dict(st.SCENARIO_DEFAULTS)
+        sc.update(custom)
+        r = st.simulate_scenario(p, sc)
+        self.assertEqual(r["horizon_months"], 24)
+
+    def test_missing_profile_key_raises(self):
+        import tempfile, json
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "p.json"
+            p.write_text(json.dumps({"horizon_months": 12}), encoding="utf-8")
+            with self.assertRaises(st.StressError):
+                st.load_profile(p)
+
+    def test_bad_scenario_number_raises(self):
+        import tempfile, json
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "s.json"
+            p.write_text(json.dumps({"scenarios": [{"id": "x", "revenue_change_pct": "abc"}]}), encoding="utf-8")
+            with self.assertRaises(st.StressError):
+                st.load_scenarios(p)
+
+
+class TestScenarios(StressTestCase):
+    def test_baseline_month1_net(self):
+        r = self.run_scenario("baseline")
+        # 3.5M + 2.5M − 1.4M − 2.2M − 550k − 150k − 180k = 1,520,000
+        self.assertAlmostEqual(r["monthly"]["net_month1"], 1_520_000, places=2)
+        self.assertAlmostEqual(r["monthly"]["debt_service_month1"], 550_000, places=2)
+
+    def test_rate_hike_150bp(self):
+        r = self.run_scenario("rate_hike_150bp")
+        extra = 30_000_000 * 0.015 / 12  # 37,500
+        self.assertAlmostEqual(r["monthly"]["net_month1"], 1_520_000 - extra, places=2)
+
+    def test_revenue_shock_30(self):
+        r = self.run_scenario("revenue_shock_30")
+        self.assertAlmostEqual(r["monthly"]["revenue"], 2_500_000 * 0.7, places=2)
+        self.assertAlmostEqual(r["monthly"]["net_month1"], 1_520_000 - 750_000, places=2)
+
+    def test_stagflation(self):
+        r = self.run_scenario("stagflation")
+        self.assertAlmostEqual(r["monthly"]["revenue"], 2_000_000, places=2)
+        self.assertAlmostEqual(r["monthly"]["business_cost"], 1_400_000 * 1.15, places=2)
+        self.assertAlmostEqual(r["monthly"]["living_cost"], 2_200_000 * 1.15, places=2)
+        self.assertAlmostEqual(r["monthly"]["debt_service_month1"], 550_000 + 30_000_000 * 0.01 / 12, places=2)
+        self.assertAlmostEqual(r["monthly"]["net_month1"], 455_000, places=2)
+
+    def test_baseline_survives_horizon(self):
+        r = self.run_scenario("baseline")
+        self.assertTrue(r["cash"]["survives_horizon"])
+        self.assertIsNone(r["cash"]["runway_months"])
+        self.assertGreater(r["cash"]["end"], r["cash"]["start"])
+
+    def test_runway_calculation(self):
+        p = copy.deepcopy(self.profile)
+        p["monthly"].update({
+            "salary_net_krw": 0, "business_revenue_krw": 0, "business_cost_krw": 0,
+            "living_cost_krw": 500_000, "tax_reserve_krw": 0, "health_insurance_krw": 0,
+        })
+        p["debt"] = {"balance_krw": 0, "annual_rate_pct": 0, "monthly_payment_krw": 0}
+        p["cash_reserve_krw"] = 1_200_000
+        p["assumptions"]["base_inflation_pct"] = 0
+        p["cliffs"] = []
+        r = self.run_scenario("baseline", p)
+        # 1.2M − 0.5M = 0.7M (m1), 0.2M (m2), −0.3M (m3) → 2 full months
+        self.assertFalse(r["cash"]["survives_horizon"])
+        self.assertEqual(r["cash"]["runway_months"], 2)
+        self.assertAlmostEqual(r["cash"]["min"], 1_200_000 - 500_000 * 24, places=2)
+
+    def test_break_even_buffer(self):
+        r = self.run_scenario("baseline")
+        # breakeven = 1.4M + 2.2M + 0.55M + 0.15M + 0.18M − 3.5M = 980,000
+        self.assertAlmostEqual(r["break_even"]["revenue_month1"], 980_000, places=2)
+        self.assertAlmostEqual(r["break_even"]["buffer_krw"], 1_520_000, places=2)
+        self.assertAlmostEqual(r["break_even"]["buffer_pct"], 1_520_000 / 2_500_000 * 100, places=3)
+
+    def test_fx_shock(self):
+        p = copy.deepcopy(self.profile)
+        sc = dict(st.SCENARIO_DEFAULTS)
+        sc.update({"id": "fx", "fx_change_pct": 10.0})
+        r = st.simulate_scenario(p, sc)
+        # fx-linked share 20% × +10% → business cost +2% = +28,000
+        self.assertAlmostEqual(r["monthly"]["business_cost"], 1_400_000 * 1.02, places=2)
+        self.assertAlmostEqual(r["monthly"]["net_month1"], 1_520_000 - 28_000, places=2)
+
+
+class TestCliffs(StressTestCase):
+    def test_baseline_cliff_statuses(self):
+        r = self.run_scenario("baseline")
+        cliffs = {c["id"]: c for c in r["cliffs"]}
+        # annual business income = (2.5M − 1.4M) × 12 = 13.2M
+        self.assertAlmostEqual(cliffs["income_tax_bracket_example"]["value"], 13_200_000, places=2)
+        self.assertEqual(cliffs["income_tax_bracket_example"]["status"], "near")       # 94.3% of 14M
+        self.assertEqual(cliffs["dependent_health_insurance_example"]["status"], "ok")  # 66%
+        self.assertEqual(cliffs["vat_simplified_exclusion_example"]["status"], "ok")   # 28.8%
+        self.assertTrue(any("임계값" in w for w in r["warnings"]) or any("근접" in w for w in r["warnings"]))
+
+    def test_exceeded_cliff_warns(self):
+        p = copy.deepcopy(self.profile)
+        p["cliffs"] = [{
+            "id": "tiny_threshold", "label": "테스트 임계값", "metric": "annual_business_income_krw",
+            "threshold_krw": 10_000_000, "note": "",
+        }]
+        r = self.run_scenario("baseline", p)
+        self.assertEqual(r["cliffs"][0]["status"], "exceeded")
+        self.assertTrue(any("초과" in w for w in r["warnings"]))
+
+    def test_shock_reduces_cliff_pressure(self):
+        base = {c["id"]: c for c in self.run_scenario("baseline")["cliffs"]}
+        shock = {c["id"]: c for c in self.run_scenario("stagflation")["cliffs"]}
+        self.assertLess(shock["income_tax_bracket_example"]["ratio_pct"],
+                        base["income_tax_bracket_example"]["ratio_pct"])
+
+    def test_debt_balance_amortizes(self):
+        r = self.run_scenario("baseline")
+        self.assertLess(r["path"][-1]["debt_balance"], r["path"][0]["debt_balance"])
+        # rate hike adds interest cost but keeps amortisation schedule (same ending balance)
+        rh = self.run_scenario("rate_hike_150bp")
+        self.assertAlmostEqual(rh["path"][-1]["debt_balance"], r["path"][-1]["debt_balance"], places=2)
+        self.assertGreater(rh["debt_service_total"], r["debt_service_total"])
+
+
+class TestCLI(StressTestCase):
+    def test_missing_profile_returns_2(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf):
+            rc = st.main(["--profile", "/no/such/profile.json", "--no-html"])
+        self.assertEqual(rc, 2)
+        self.assertIn("오류", buf.getvalue())
+
+    def test_sample_end_to_end_no_html(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = st.main(["--no-html"])
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("Baseline", out)
+        self.assertIn("Stagflation", out)
+        self.assertIn("런웨이", out)
+
+    def test_html_render_contains_parts(self):
+        results = st.run_all(self.profile, self.scenarios)
+        doc = st.render_html(results, self.profile)
+        for needle in ("<svg", "Baseline", "Rate Hike", "Revenue Shock", "Stagflation", "런웨이", "절벽"):
+            self.assertIn(needle, doc)
+
+
+if __name__ == "__main__":
+    unittest.main()

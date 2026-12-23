@@ -1,0 +1,185 @@
+# personal-stress-engine
+
+> **Macro-to-personal stress tester** — project rate, FX, and inflation shocks onto personal / micro-business cashflow
+
+[![Demo](https://img.shields.io/badge/demo-GitHub%20Pages-0d9488)](https://leeyoungjin-git.github.io/personal-stress-engine/)
+![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)
+![Dependencies](https://img.shields.io/badge/dependencies-none-12b76a)
+![Tests](https://img.shields.io/badge/tests-unittest%2019%20passing-12b76a)
+![Data](https://img.shields.io/badge/data-synthetic%20only-12b76a)
+
+**라이브 데모(placeholder)** → <https://leeyoungjin-git.github.io/personal-stress-engine/>
+*(저장소 Settings → Pages → Branch `main` / folder `/docs` 를 활성화하면 바로 열립니다.)*
+
+---
+
+## 개념 — 거시(FRED·ECOS)를 내 현금흐름으로 번역
+
+`fred-macro-review` · `ecos-macro-review` 같은 거시 모니터링은 금리·물가·환율이 **어디로 가는지**를 알려 줍니다.
+하지만 실제로 궁금한 것은 **"그래서 내 통장은 어떻게 되는가?"** 입니다.
+
+`personal-stress-engine` 은 합성 프로필(급여 + 마이크로 비즈니스 + 대출)에
+거시 충격을 투영해 **현금 런웨이(개월)** 와 **위험 신호**를 계산합니다.
+
+- 표준 라이브러리만 사용 (zero dependency)
+- 프로필·시나리오는 **JSON 설정** — 4개 기본 시나리오를 그대로 쓰거나 자유롭게 추가·수정
+- 결과는 `docs/index.html` 단일 리포트(외부 요청 0건)로 생성
+- **모든 수치는 합성(synthetic) 플레이스홀더** — 실제 개인 소득·세금·계좌 정보는 코드·설정에 없습니다
+
+---
+
+## 기본 시나리오 4개 (`config/scenarios.json`)
+
+| ID | 이름 | 충격 |
+|---|---|---|
+| `baseline` | **Baseline** | 충격 없음 — 현재 수준 유지 |
+| `rate_hike_150bp` | **Rate Hike +150bp** | 부채 금리 +1.5%p (변동금리 가정, 원금 상환 일정 유지) |
+| `revenue_shock_30` | **Revenue Shock -30%** | 사업 매출 −30% |
+| `stagflation` | **Stagflation** | 매출 −20% · 비용 +15% · 금리 +100bp · 물가 상승률 +3.0%p |
+
+시나리오 스키마: `revenue_change_pct`, `cost_change_pct`, `rate_change_bp`,
+`inflation_change_pct`, `salary_change_pct`, `fx_change_pct` (선택).
+
+샘플 프로필(합성) 기준 실행 결과:
+
+```text
+시나리오                         월 순현금(1M)   평균 월 순현금        런웨이        기말 현금   손익분기 여유
+Baseline                           1,520,000     1,433,421   24개월+ (지속 가능)   54,402,094     60.8%
+Rate Hike +150bp                   1,482,500     1,402,386   24개월+ (지속 가능)   53,657,265     59.3%
+Revenue Shock -30%                   770,000       683,421   24개월+ (지속 가능)   36,402,094     44.0%
+Stagflation                          455,000       239,264   24개월+ (지속 가능)   25,742,346     22.8%
+```
+
+---
+
+## 빠른 시작
+
+```bash
+# 샘플 프로필·시나리오로 즉시 실행 (설치할 것 없음 — stdlib only)
+python3 scripts/stress_test.py
+
+# 설정·출력 경로 지정
+python3 scripts/stress_test.py \
+  --profile config/sample_profile.json \
+  --scenarios config/scenarios.json \
+  --output docs/index.html
+
+# 결과 요약 JSON 저장 (파이프라인 연동)
+python3 scripts/stress_test.py --json-out /tmp/stress_result.json
+
+# 단위 테스트
+python3 -m unittest discover -s tests -v
+```
+
+- 종료코드: `0` 정상, `2` 입력 오류 (어떤 파일의 어떤 키가 문제인지 stderr에 출력)
+
+---
+
+## 입력 설정
+
+### `config/sample_profile.json` (합성 프로필)
+
+| 키 | 설명 | 샘플 값 |
+|---|---|---|
+| `horizon_months` | 시뮬레이션 기간(개월) | `24` |
+| `monthly.salary_net_krw` | 월 순급여 | `3,500,000` |
+| `monthly.business_revenue_krw` | 월 사업 매출 | `2,500,000` |
+| `monthly.business_cost_krw` | 월 사업 비용 | `1,400,000` |
+| `monthly.living_cost_krw` | 월 생활비 | `2,200,000` |
+| `monthly.tax_reserve_krw` | 월 세금 적립 | `150,000` |
+| `monthly.health_insurance_krw` | 월 건강보험료 | `180,000` |
+| `cash_reserve_krw` | 보유 현금 | `20,000,000` |
+| `debt.balance_krw` | 대출 잔액 | `30,000,000` |
+| `debt.annual_rate_pct` | 대출 금리(연 %) | `4.5` |
+| `debt.monthly_payment_krw` | 월 상환액(기준 금리) | `550,000` |
+| `assumptions.base_inflation_pct` | 기준 물가 상승률(연 %) | `2.5` |
+| `assumptions.fx_linked_cost_share_pct` | 비용 중 FX 연동 비중(%) | `20` |
+| `assumptions.cliff_near_ratio` | 절벽 "근접" 임계 비율 | `0.9` |
+| `cliffs[]` | 절벽(세금·보험 등) 임계값 목록 | 예시 3종 |
+
+**절벽(cliff) 항목** — 모두 예시 설정값이며 config에서 교체:
+
+| ID | 라벨(예시) | 지표 | 임계값(예시) |
+|---|---|---|---|
+| `income_tax_bracket_example` | 누진세율 구간 경계 — 연 소득 | `annual_business_income_krw` | 14,000,000원 |
+| `dependent_health_insurance_example` | 건강보험 피부양자 소득 기준 | `annual_business_income_krw` | 20,000,000원 |
+| `vat_simplified_exclusion_example` | 간이과세자 배제 기준 — 연 공급가액 | `annual_business_revenue_krw` | 104,000,000원 |
+
+---
+
+## 계산 방식
+
+- **월 순현금흐름** = 순급여 + 사업 매출 − 사업 비용 − 생활비 − 부채 상환 − 세금 적립 − 보험료
+  - 사업 비용·생활비는 (기준 물가상승률 + 시나리오 물가충격)으로 매월 복리 상승
+  - 비용 충격(`cost_change_pct`)은 사업 비용과 생활비에 동시 적용
+  - 금리 충격: 추가 이자 = 잔액 × (금리변화/100) ÷ 12 만큼 월 상환액 증가, 원금 상환 일정은 유지
+  - FX 충격: 사업 비용의 `fx_linked_cost_share_pct` 부분에 `fx_change_pct` 반영
+- **현금 런웨이** = 보유 현금이 0 미만이 되는 달 직전까지 버틴 개월 수.
+  기간 내 소진되지 않으면 `24개월+ (지속 가능)`으로 표시
+- **손익분기 매출 여유** = (현재 매출 − 월 순현금흐름 0이 되는 매출) ÷ 현재 매출
+- **절벽 근접도** = 연환산 지표 ÷ 임계값. `≥ 90%` 근접(⚠), `> 100%` 초과(⛔)
+
+---
+
+## 산출물 (`docs/index.html`)
+
+- **시나리오 비교 카드 4개** — 시나리오별 월/평균 순현금흐름, 런웨이, 기말 현금, 손익분기 여유, 상태 배지
+- **인라인 SVG 런웨이 막대** — 4개 시나리오의 현금 런웨이(개월) 비교
+- **현금 잔고 경로 차트 (SVG)** — 24개월 현금 잔고 다중 라인 + 0원 기준선
+- **절벽 근접 경고표** — 시나리오 × 절벽 임계값 근접도 막대와 초과/근접/여유 상태
+- **시나리오 비교표 · 경고 요약 · 계산 방법론**
+- 외부 CSS·JS·폰트 요청 0건, 단독 HTML 파일
+
+---
+
+## 프로젝트 구조
+
+```text
+personal-stress-engine/
+├── config/
+│   ├── sample_profile.json     # 합성 개인·소상공인 프로필 + 절벽 임계값(예시)
+│   └── scenarios.json          # 4개 시나리오 정의
+├── scripts/
+│   └── stress_test.py          # 시뮬레이션 엔진 + SVG/HTML 리포트 (stdlib only)
+├── tests/
+│   └── test_stress.py          # 단위 테스트 19개 (unittest)
+├── docs/
+│   └── index.html              # 생성된 리포트 (GitHub Pages 루트)
+├── .gitignore
+└── README.md
+```
+
+---
+
+## 테스트
+
+```text
+$ python3 -m unittest discover -s tests -v
+...
+Ran 19 tests in 0.004s
+
+OK
+```
+
+검증 항목: 시나리오 로딩·기본값·잘못된 입력 거부, Baseline 1개월차 순현금(1,520,000원),
+금리 +150bp 추가이자(37,500원), 매출 −30%, 스태그플레이션(−20%/+15%/+100bp → 455,000원),
+FX 충격, 런웨이 계산(현금 120만·월 −50만 → 2개월), 손익분기 여유(60.8%), 절벽 근접/초과 상태,
+대출 원금 상환 일정 유지, HTML 산출물 요소, CLI 종료코드.
+
+---
+
+## 로드맵
+
+- [ ] FRED·ECOS 거시 시리즈를 시나리오 프리셋으로 자동 변환(금리·CPI·환율)
+- [ ] 프로필 암호화/로컬 전용 저장 (실데이터는 저장소 밖)
+- [ ] 세금 구조(누진구간·공제) 설정 파일 분리, 부가세 분기 납부 반영
+- [ ] 다중 시나리오 민감도 히트맵
+- [ ] 영어 UI 병기
+
+---
+
+## 주의 / 라이선스
+
+- 모든 수치는 합성(synthetic) 플레이스홀더이며 실제 개인·사업의 소득·세금·계좌·대출 정보가 아닙니다.
+- 이 도구는 재무·세무·법률 조언이 아니며 개념 시뮬레이션입니다. 실제 세법·보험·대출 조건은 전문가와 확인하세요.
+- 표준 라이브러리만 사용하며 상업적 활용·수정·재배포에 제약이 없습니다.

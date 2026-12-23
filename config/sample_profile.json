@@ -1,0 +1,48 @@
+{
+  "name": "sample-solo-business-profile (synthetic)",
+  "note": "모든 수치는 데모용 합성(synthetic) 플레이스홀더입니다. 실제 개인·사업의 소득, 세금, 계좌, 대출 정보가 아닙니다.",
+  "currency": "KRW",
+  "horizon_months": 24,
+  "monthly": {
+    "salary_net_krw": 3500000,
+    "business_revenue_krw": 2500000,
+    "business_cost_krw": 1400000,
+    "living_cost_krw": 2200000,
+    "tax_reserve_krw": 150000,
+    "health_insurance_krw": 180000
+  },
+  "cash_reserve_krw": 20000000,
+  "debt": {
+    "balance_krw": 30000000,
+    "annual_rate_pct": 4.5,
+    "monthly_payment_krw": 550000
+  },
+  "assumptions": {
+    "base_inflation_pct": 2.5,
+    "fx_linked_cost_share_pct": 20,
+    "cliff_near_ratio": 0.9
+  },
+  "cliffs": [
+    {
+      "id": "income_tax_bracket_example",
+      "label": "누진세율 구간 경계 — 연 소득 (예시)",
+      "metric": "annual_business_income_krw",
+      "threshold_krw": 14000000,
+      "note": "제도·공제는 변동됩니다. 예시 임계값 — config에서 교체하세요."
+    },
+    {
+      "id": "dependent_health_insurance_example",
+      "label": "건강보험 피부양자 소득 기준 (예시)",
+      "metric": "annual_business_income_krw",
+      "threshold_krw": 20000000,
+      "note": "예시 임계값 — 실제 제도 기준과 다를 수 있습니다."
+    },
+    {
+      "id": "vat_simplified_exclusion_example",
+      "label": "간이과세자 배제 기준 — 연 공급가액 (예시)",
+      "metric": "annual_business_revenue_krw",
+      "threshold_krw": 104000000,
+      "note": "예시 임계값 — 실제 제도 기준과 다를 수 있습니다."
+    }
+  ]
+}
