@@ -15,6 +15,10 @@ v0.4 추가
   · Related Open-Source Demos 바닥글 — 6개 공개 데모 상호 링크
   · 모발일(≤480px) 레이아웃 보정
 
+v0.5 추가
+  · 슬라이더 바로 아래 자동 갱신 리스크 알림 배너 — 현금 런웨이 < 6개월·
+    순현금 적자 → 빨간 경고, DSR > 40% → 주황 주의, 그 외 → 녹색 정상
+
 사용 예:
     python3 scripts/stress_test.py
     python3 scripts/stress_test.py --profile config/sample_profile.json --scenarios config/scenarios.json
@@ -315,6 +319,44 @@ def simulate_scenario(profile: dict, scenario: dict) -> dict:
     }
 
 
+def assess_risk(result: dict) -> dict:
+    """v0.5 리스크 알림 배너 판정.
+
+    · danger: 현금 런웨이 < 6개월(또는 지평 내 소진) 또는 1개월차 순현금흐름 < 0
+    · warn  : DSR > 40% (연간 부채 상환액 ÷ 연간 가처분소득 × 100)
+    · ok    : 그 외
+    """
+    m = result["monthly"]
+    cash = result["cash"]
+    runway = cash["runway_months"]
+    annual_debt = m["debt_service_month1"] * 12.0
+    monthly_disposable = m["salary"] + m["revenue"] - m["business_cost"] - m["living_cost"]
+    annual_disposable = monthly_disposable * 12.0
+    if annual_disposable > 0:
+        dsr_pct = annual_debt / annual_disposable * 100.0
+        dsr_undefined = False
+    else:
+        dsr_pct = 100.0 if annual_debt > 0 else 0.0
+        dsr_undefined = annual_debt > 0
+
+    level = "ok"
+    reasons: list[str] = []
+    if not cash["survives_horizon"]:
+        level = "danger"
+        if runway is not None and runway < 6:
+            reasons.append(f"현금 런웨이 {runway}개월 (< 6개월)")
+        else:
+            reasons.append(f"현금 런웨이 {runway}개월 ({result['horizon_months']}개월 내 소진)")
+    if m["net_month1"] < 0:
+        level = "danger"
+        reasons.append(f"1개월차 순현금흐름 {m['net_month1']:,.0f}원 — 적자")
+    if dsr_pct > 40.0:
+        if level != "danger":
+            level = "warn"
+        reasons.append("DSR 100%+ (> 40%, 가처분소득 적자)" if dsr_undefined else f"DSR {dsr_pct:.1f}% (> 40%)")
+    return {"level": level, "dsr_pct": dsr_pct, "dsr_undefined": dsr_undefined, "reasons": reasons}
+
+
 def run_all(profile: dict, scenarios: list[dict]) -> list[dict]:
     return [simulate_scenario(profile, sc) for sc in scenarios]
 
@@ -525,6 +567,14 @@ td.nowrap{white-space:nowrap}
 .status-exceeded{color:#b42318;font-weight:700}
 .note{margin:10px 0 0;font-size:12px;color:#667085}
 .warning-item{font-size:12.5px;color:#93370d;background:#fffaeb;border:1px solid #fedf89;border-radius:8px;padding:6px 10px;margin:4px 0}
+.risk-banner{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;border:1px solid;font-size:12.5px;transition:background .15s,border-color .15s}
+.risk-banner.danger{background:#fef3f2;border-color:#fecdca;color:#912018}
+.risk-banner.warn{background:#fffaeb;border-color:#fedf89;color:#93370d}
+.risk-banner.ok{background:#ecfdf3;border-color:#abefc6;color:#067647}
+.risk-banner .risk-icon{font-size:18px;line-height:1.1}
+.risk-banner .risk-title{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+.risk-banner .risk-chips{display:flex;flex-wrap:wrap;gap:6px}
+.risk-banner .risk-chip{display:inline-block;background:rgba(255,255,255,.7);border:1px solid currentColor;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600}
 footer{color:#667085;font-size:12px}
 code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
 
@@ -591,6 +641,7 @@ SIM_PANEL = """
           <input type="range" id="sCash" min="0" max="60000000" step="500000" value="20000000" aria-label="시작 현금 보유액">
           <span class="slider-range"><span>0원</span><span>6,000만 원</span></span>
         </label>
+        <div id="riskBanner" class="risk-banner ok" role="status" aria-live="polite"></div>
       </div>
       <div class="sim-results">
         <div class="sim-cards" id="simCards"></div>
@@ -627,6 +678,57 @@ SIM_JS = r"""
   }
   function runwayText(r) {
     return r.cash.survives_horizon ? r.horizon_months + "개월+ (지속 가능)" : r.cash.runway_months + "개월";
+  }
+
+  // ---------- v0.5 리스크 알림 판정 (Python assess_risk 와 동일 로직) ----------
+  var RISK_RUNWAY_MIN_MONTHS = 6;
+  var RISK_DSR_MAX_PCT = 40.0;
+  function riskAssessment(r) {
+    var m = r.monthly, cash = r.cash;
+    var annualDebt = m.debt_service_month1 * 12.0;
+    var monthlyDisposable = m.salary + m.revenue - m.business_cost - m.living_cost;
+    var annualDisposable = monthlyDisposable * 12.0;
+    var dsrPct, dsrUndefined;
+    if (annualDisposable > 0) {
+      dsrPct = annualDebt / annualDisposable * 100.0;
+      dsrUndefined = false;
+    } else {
+      dsrPct = annualDebt > 0 ? 100.0 : 0.0;
+      dsrUndefined = annualDebt > 0;
+    }
+    var level = "ok", reasons = [];
+    if (!cash.survives_horizon) {
+      level = "danger";
+      if (cash.runway_months !== null && cash.runway_months < RISK_RUNWAY_MIN_MONTHS) {
+        reasons.push("현금 런웨이 " + cash.runway_months + "개월 (< " + RISK_RUNWAY_MIN_MONTHS + "개월)");
+      } else {
+        reasons.push("현금 런웨이 " + cash.runway_months + "개월 (" + r.horizon_months + "개월 내 소진)");
+      }
+    }
+    if (m.net_month1 < 0) {
+      level = "danger";
+      reasons.push("1개월차 순현금흐름 " + num(m.net_month1) + "원 — 적자");
+    }
+    if (dsrPct > RISK_DSR_MAX_PCT) {
+      if (level !== "danger") level = "warn";
+      reasons.push(dsrUndefined ? "DSR 100%+ (> " + RISK_DSR_MAX_PCT + "%, 가처분소득 적자)"
+        : "DSR " + dsrPct.toFixed(1) + "% (> " + RISK_DSR_MAX_PCT + "%)");
+    }
+    return {level: level, dsr_pct: dsrPct, dsr_undefined: dsrUndefined, reasons: reasons};
+  }
+  function renderRiskBanner(r) {
+    var el = $("riskBanner");
+    if (!el) return;
+    var risk = riskAssessment(r);
+    var tone = {danger: {icon: "⛔", title: "위험 경고"}, warn: {icon: "⚠", title: "주의"}, ok: {icon: "✅", title: "정상"}}[risk.level];
+    var chips = risk.reasons.length ? risk.reasons : [
+      "현금 런웨이 " + runwayText(r) + " (≥ " + RISK_RUNWAY_MIN_MONTHS + "개월)",
+      "DSR " + risk.dsr_pct.toFixed(1) + "% (≤ " + RISK_DSR_MAX_PCT + "%)"
+    ];
+    el.className = "risk-banner " + risk.level;
+    el.innerHTML = '<span class="risk-icon" aria-hidden="true">' + tone.icon + '</span>' +
+      '<div class="risk-body"><strong class="risk-title">위험 알림: ' + tone.title + '</strong>' +
+      '<div class="risk-chips">' + chips.map(function (t) { return '<span class="risk-chip">' + esc(t) + '</span>'; }).join("") + '</div></div>';
   }
 
   // ---------- 시뮬레이션 엔진 (Python simulate_scenario 와 동일 로직) ----------
@@ -826,6 +928,8 @@ SIM_JS = r"""
 
     $("simPath").innerHTML = svgCashPath(r);
 
+    renderRiskBanner(r);
+
     $("simCliffs").innerHTML = "<table><thead><tr><th>절벽 항목</th><th class=\"amount\">연환산 값</th><th class=\"amount\">임계값</th><th>근접도</th><th class=\"amount\">여유</th></tr></thead><tbody>" +
       r.cliffs.map(function (c) {
         if (c.ratio_pct === null) {
@@ -1024,7 +1128,7 @@ def render_html(results: list[dict], profile: dict) -> str:
 <body>
 <header class="top">
   <div class="wrap">
-    <p class="eyebrow">Macro-to-Personal Stress Tester — synthetic profile · v0.4</p>
+    <p class="eyebrow">Macro-to-Personal Stress Tester — synthetic profile · v0.5</p>
     <h1>금리·매출·물가 충격을 내 현금흐름에 투영하기 <span class="tag">합성 프로필</span></h1>
     <p class="lead">FRED·ECOS 같은 거시 모니터링을 개인·소상공인 현금흐름으로 번역합니다. 시나리오 4개 × {horizon}개월 월 단위 시뮬레이션 — 모든 수치는 합성(synthetic) 플레이스홀더입니다.</p>
   </div>
@@ -1089,13 +1193,14 @@ def render_html(results: list[dict], profile: dict) -> str:
       <li><strong>금리 충격</strong> = 변동금리 가정. 상승분만큼 월 상환액이 늘고 원금 상환 일정은 유지됩니다(추가 이자 = 잔액 × 금리변화 ÷ 12).</li>
       <li><strong>절벽(cliff) 근접도</strong> = 연환산 지표 ÷ 설정 임계값. 90% 이상이면 “근접”, 100% 초과면 “초과”.</li>
       <li><strong>환율(FX)</strong> — 시나리오의 <code>fx_change_pct</code> 와 프로필의 <code>fx_linked_cost_share_pct</code>(비용 중 FX 연동 비중)로 지원합니다. 기본 4개 시나리오에서는 0입니다.</li>
+      <li><strong>DSR</strong> = 연간 부채 상환액(1개월차 월 상환액 × 12) ÷ 연간 가처분소득(급여 + 사업매출 − 사업비용 − 생활비) × 100. 슬라이더 바로 아래 <strong>위험 알림 배너</strong>가 현금 런웨이 &lt; 6개월·순현금 적자 → 빨간 경고, DSR &gt; 40% → 주황 주의, 그 외 → 녹색 정상으로 즉시 갱신됩니다.</li>
     </ul>
     <p class="note">이 리포트는 재무·세무 조언이 아니며, 합성 프로필을 이용한 개념 시뮬레이션입니다. 실제 세법·보험·대출 조건은 전문가와 확인하세요.</p>
   </section>
 
   {related_demos_nav("personal-stress-engine")}
   <footer>
-    <p>이 리포트는 <code>scripts/stress_test.py</code> 가 <code>config/sample_profile.json</code> 과 <code>config/scenarios.json</code> 으로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 실제 개인·사업 데이터가 아닙니다. 슬라이더 값은 <strong>시나리오 링크 복사</strong>로 URL에 담아 공유할 수 있습니다.</p>
+    <p>이 리포트는 <code>scripts/stress_test.py</code> 가 <code>config/sample_profile.json</code> 과 <code>config/scenarios.json</code> 으로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 실제 개인·사업 데이터가 아닙니다. 슬라이더 값은 <strong>시나리오 링크 복사</strong>로 URL에 담아 공유할 수 있고, 슬라이더 바로 아래 <strong>위험 알림 배너</strong>가 슬라이더 값에 따라 실시간으로 갱신됩니다.</p>
   </footer>
 </main>
 <script id="simProfile" type="application/json">{profile_payload}</script>

@@ -230,5 +230,59 @@ class TestCLI(StressTestCase):
             self.assertIn(f"https://leeyoungjin-git.github.io/{slug}/", doc)
 
 
+class TestV05RiskBanner(StressTestCase):
+    def _custom(self, **changes) -> dict:
+        sc = dict(st.SCENARIO_DEFAULTS)
+        sc.update(changes)
+        return sc
+
+    def test_baseline_is_ok(self):
+        risk = st.assess_risk(self.run_scenario("baseline"))
+        self.assertEqual(risk["level"], "ok")
+        self.assertEqual(risk["reasons"], [])
+        self.assertLess(risk["dsr_pct"], 40.0)
+
+    def test_dsr_over_40_is_warn(self):
+        # 매출 -20% · 비용 +20% → 가처분소득이 줄어 DSR 40% 초과, 흑자·생존 유지
+        r = st.simulate_scenario(self.profile, self._custom(revenue_change_pct=-20, cost_change_pct=20))
+        risk = st.assess_risk(r)
+        self.assertTrue(r["cash"]["survives_horizon"])
+        self.assertGreater(r["monthly"]["net_month1"], 0)
+        self.assertGreater(risk["dsr_pct"], 40.0)
+        self.assertEqual(risk["level"], "warn")
+        self.assertTrue(any("DSR" in t for t in risk["reasons"]))
+
+    def test_low_runway_is_danger(self):
+        p = copy.deepcopy(self.profile)
+        p["cash_reserve_krw"] = 3000000
+        r = st.simulate_scenario(p, self._custom(revenue_change_pct=-50, cost_change_pct=40, rate_change_bp=400))
+        risk = st.assess_risk(r)
+        self.assertFalse(r["cash"]["survives_horizon"])
+        self.assertLess(r["cash"]["runway_months"], 6)
+        self.assertEqual(risk["level"], "danger")
+        self.assertTrue(any("런웨이" in t for t in risk["reasons"]))
+
+    def test_negative_net_cashflow_is_danger(self):
+        r = st.simulate_scenario(self.profile, self._custom(revenue_change_pct=-50, cost_change_pct=40, rate_change_bp=400))
+        risk = st.assess_risk(r)
+        self.assertLess(r["monthly"]["net_month1"], 0)
+        self.assertEqual(risk["level"], "danger")
+        self.assertTrue(any("순현금흐름" in t for t in risk["reasons"]))
+
+    def test_html_v05_banner_below_sliders(self):
+        results = st.run_all(self.profile, self.scenarios)
+        doc = st.render_html(results, self.profile)
+        for needle in ('id="riskBanner"', "riskAssessment", "renderRiskBanner",
+                       "RISK_RUNWAY_MIN_MONTHS = 6", "RISK_DSR_MAX_PCT = 40.0",
+                       "위험 알림", 'aria-live="polite"', ".risk-banner.danger",
+                       ".risk-banner.warn", ".risk-banner.ok", "v0.5"):
+            self.assertIn(needle, doc)
+        # banner sits after the sliders inside the controls column
+        self.assertGreater(doc.index('id="riskBanner"'), doc.index('id="sCash"'))
+        self.assertLess(doc.index('id="riskBanner"'), doc.index('id="simCards"'))
+        # computed from live slider value on every render
+        self.assertIn("renderRiskBanner(r);", doc)
+
+
 if __name__ == "__main__":
     unittest.main()

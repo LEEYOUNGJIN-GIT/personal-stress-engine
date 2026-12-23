@@ -43,6 +43,14 @@ td.nowrap{white-space:nowrap}
 .status-exceeded{color:#b42318;font-weight:700}
 .note{margin:10px 0 0;font-size:12px;color:#667085}
 .warning-item{font-size:12.5px;color:#93370d;background:#fffaeb;border:1px solid #fedf89;border-radius:8px;padding:6px 10px;margin:4px 0}
+.risk-banner{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;border:1px solid;font-size:12.5px;transition:background .15s,border-color .15s}
+.risk-banner.danger{background:#fef3f2;border-color:#fecdca;color:#912018}
+.risk-banner.warn{background:#fffaeb;border-color:#fedf89;color:#93370d}
+.risk-banner.ok{background:#ecfdf3;border-color:#abefc6;color:#067647}
+.risk-banner .risk-icon{font-size:18px;line-height:1.1}
+.risk-banner .risk-title{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+.risk-banner .risk-chips{display:flex;flex-wrap:wrap;gap:6px}
+.risk-banner .risk-chip{display:inline-block;background:rgba(255,255,255,.7);border:1px solid currentColor;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600}
 footer{color:#667085;font-size:12px}
 code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
 
@@ -84,7 +92,7 @@ code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
 <body>
 <header class="top">
   <div class="wrap">
-    <p class="eyebrow">Macro-to-Personal Stress Tester — synthetic profile · v0.4</p>
+    <p class="eyebrow">Macro-to-Personal Stress Tester — synthetic profile · v0.5</p>
     <h1>금리·매출·물가 충격을 내 현금흐름에 투영하기 <span class="tag">합성 프로필</span></h1>
     <p class="lead">FRED·ECOS 같은 거시 모니터링을 개인·소상공인 현금흐름으로 번역합니다. 시나리오 4개 × 24개월 월 단위 시뮬레이션 — 모든 수치는 합성(synthetic) 플레이스홀더입니다.</p>
   </div>
@@ -159,6 +167,7 @@ code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
           <input type="range" id="sCash" min="0" max="60000000" step="500000" value="20000000" aria-label="시작 현금 보유액">
           <span class="slider-range"><span>0원</span><span>6,000만 원</span></span>
         </label>
+        <div id="riskBanner" class="risk-banner ok" role="status" aria-live="polite"></div>
       </div>
       <div class="sim-results">
         <div class="sim-cards" id="simCards"></div>
@@ -228,6 +237,7 @@ code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
       <li><strong>금리 충격</strong> = 변동금리 가정. 상승분만큼 월 상환액이 늘고 원금 상환 일정은 유지됩니다(추가 이자 = 잔액 × 금리변화 ÷ 12).</li>
       <li><strong>절벽(cliff) 근접도</strong> = 연환산 지표 ÷ 설정 임계값. 90% 이상이면 “근접”, 100% 초과면 “초과”.</li>
       <li><strong>환율(FX)</strong> — 시나리오의 <code>fx_change_pct</code> 와 프로필의 <code>fx_linked_cost_share_pct</code>(비용 중 FX 연동 비중)로 지원합니다. 기본 4개 시나리오에서는 0입니다.</li>
+      <li><strong>DSR</strong> = 연간 부채 상환액(1개월차 월 상환액 × 12) ÷ 연간 가처분소득(급여 + 사업매출 − 사업비용 − 생활비) × 100. 슬라이더 바로 아래 <strong>위험 알림 배너</strong>가 현금 런웨이 &lt; 6개월·순현금 적자 → 빨간 경고, DSR &gt; 40% → 주황 주의, 그 외 → 녹색 정상으로 즉시 갱신됩니다.</li>
     </ul>
     <p class="note">이 리포트는 재무·세무 조언이 아니며, 합성 프로필을 이용한 개념 시뮬레이션입니다. 실제 세법·보험·대출 조건은 전문가와 확인하세요.</p>
   </section>
@@ -238,7 +248,7 @@ code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
     <ul class="rd-list"><li><a href="https://leeyoungjin-git.github.io/g2b-b2b-kpi-template/" title="주간 KPI·실적 대시보드 템플릿">G2B·B2B KPI Dashboard</a></li><li><a href="https://leeyoungjin-git.github.io/icfr-control-tester/" title="전표 이상치·SoD 내부통제 테스트">ICFR Control Tester</a></li><li><a href="https://leeyoungjin-git.github.io/cognitive-ledger/" title="의사결정 감사로그·인지편향 분석">Cognitive Ledger</a></li><li><a href="https://leeyoungjin-git.github.io/personal-stress-engine/" aria-current="page" title="금리·환율·물가 → 현금흐름 스트레스 테스트">Personal Stress Engine</a></li><li><a href="https://leeyoungjin-git.github.io/saksin-motion-diff/" title="프라이버시 우선 모션 델타 라이브러리">Sākṣin Motion Diff</a></li><li><a href="https://leeyoungjin-git.github.io/yoga-pose-check-poc/" title="온디바이스 요가 자세 각도 PoC">Yoga Pose Check PoC</a></li></ul>
   </nav>
   <footer>
-    <p>이 리포트는 <code>scripts/stress_test.py</code> 가 <code>config/sample_profile.json</code> 과 <code>config/scenarios.json</code> 으로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 실제 개인·사업 데이터가 아닙니다. 슬라이더 값은 <strong>시나리오 링크 복사</strong>로 URL에 담아 공유할 수 있습니다.</p>
+    <p>이 리포트는 <code>scripts/stress_test.py</code> 가 <code>config/sample_profile.json</code> 과 <code>config/scenarios.json</code> 으로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 실제 개인·사업 데이터가 아닙니다. 슬라이더 값은 <strong>시나리오 링크 복사</strong>로 URL에 담아 공유할 수 있고, 슬라이더 바로 아래 <strong>위험 알림 배너</strong>가 슬라이더 값에 따라 실시간으로 갱신됩니다.</p>
   </footer>
 </main>
 <script id="simProfile" type="application/json">{"name": "sample-solo-business-profile (synthetic)", "note": "모든 수치는 데모용 합성(synthetic) 플레이스홀더입니다. 실제 개인·사업의 소득, 세금, 계좌, 대출 정보가 아닙니다.", "currency": "KRW", "horizon_months": 24, "monthly": {"salary_net_krw": 3500000, "business_revenue_krw": 2500000, "business_cost_krw": 1400000, "living_cost_krw": 2200000, "tax_reserve_krw": 150000, "health_insurance_krw": 180000}, "cash_reserve_krw": 20000000, "debt": {"balance_krw": 30000000, "annual_rate_pct": 4.5, "monthly_payment_krw": 550000}, "assumptions": {"base_inflation_pct": 2.5, "fx_linked_cost_share_pct": 20, "cliff_near_ratio": 0.9}, "cliffs": [{"id": "income_tax_bracket_example", "label": "누진세율 구간 경계 — 연 소득 (예시)", "metric": "annual_business_income_krw", "threshold_krw": 14000000, "note": "제도·공제는 변동됩니다. 예시 임계값 — config에서 교체하세요."}, {"id": "dependent_health_insurance_example", "label": "건강보험 피부양자 소득 기준 (예시)", "metric": "annual_business_income_krw", "threshold_krw": 20000000, "note": "예시 임계값 — 실제 제도 기준과 다를 수 있습니다."}, {"id": "vat_simplified_exclusion_example", "label": "간이과세자 배제 기준 — 연 공급가액 (예시)", "metric": "annual_business_revenue_krw", "threshold_krw": 104000000, "note": "예시 임계값 — 실제 제도 기준과 다를 수 있습니다."}]}</script>
@@ -265,6 +275,57 @@ code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
   }
   function runwayText(r) {
     return r.cash.survives_horizon ? r.horizon_months + "개월+ (지속 가능)" : r.cash.runway_months + "개월";
+  }
+
+  // ---------- v0.5 리스크 알림 판정 (Python assess_risk 와 동일 로직) ----------
+  var RISK_RUNWAY_MIN_MONTHS = 6;
+  var RISK_DSR_MAX_PCT = 40.0;
+  function riskAssessment(r) {
+    var m = r.monthly, cash = r.cash;
+    var annualDebt = m.debt_service_month1 * 12.0;
+    var monthlyDisposable = m.salary + m.revenue - m.business_cost - m.living_cost;
+    var annualDisposable = monthlyDisposable * 12.0;
+    var dsrPct, dsrUndefined;
+    if (annualDisposable > 0) {
+      dsrPct = annualDebt / annualDisposable * 100.0;
+      dsrUndefined = false;
+    } else {
+      dsrPct = annualDebt > 0 ? 100.0 : 0.0;
+      dsrUndefined = annualDebt > 0;
+    }
+    var level = "ok", reasons = [];
+    if (!cash.survives_horizon) {
+      level = "danger";
+      if (cash.runway_months !== null && cash.runway_months < RISK_RUNWAY_MIN_MONTHS) {
+        reasons.push("현금 런웨이 " + cash.runway_months + "개월 (< " + RISK_RUNWAY_MIN_MONTHS + "개월)");
+      } else {
+        reasons.push("현금 런웨이 " + cash.runway_months + "개월 (" + r.horizon_months + "개월 내 소진)");
+      }
+    }
+    if (m.net_month1 < 0) {
+      level = "danger";
+      reasons.push("1개월차 순현금흐름 " + num(m.net_month1) + "원 — 적자");
+    }
+    if (dsrPct > RISK_DSR_MAX_PCT) {
+      if (level !== "danger") level = "warn";
+      reasons.push(dsrUndefined ? "DSR 100%+ (> " + RISK_DSR_MAX_PCT + "%, 가처분소득 적자)"
+        : "DSR " + dsrPct.toFixed(1) + "% (> " + RISK_DSR_MAX_PCT + "%)");
+    }
+    return {level: level, dsr_pct: dsrPct, dsr_undefined: dsrUndefined, reasons: reasons};
+  }
+  function renderRiskBanner(r) {
+    var el = $("riskBanner");
+    if (!el) return;
+    var risk = riskAssessment(r);
+    var tone = {danger: {icon: "⛔", title: "위험 경고"}, warn: {icon: "⚠", title: "주의"}, ok: {icon: "✅", title: "정상"}}[risk.level];
+    var chips = risk.reasons.length ? risk.reasons : [
+      "현금 런웨이 " + runwayText(r) + " (≥ " + RISK_RUNWAY_MIN_MONTHS + "개월)",
+      "DSR " + risk.dsr_pct.toFixed(1) + "% (≤ " + RISK_DSR_MAX_PCT + "%)"
+    ];
+    el.className = "risk-banner " + risk.level;
+    el.innerHTML = '<span class="risk-icon" aria-hidden="true">' + tone.icon + '</span>' +
+      '<div class="risk-body"><strong class="risk-title">위험 알림: ' + tone.title + '</strong>' +
+      '<div class="risk-chips">' + chips.map(function (t) { return '<span class="risk-chip">' + esc(t) + '</span>'; }).join("") + '</div></div>';
   }
 
   // ---------- 시뮬레이션 엔진 (Python simulate_scenario 와 동일 로직) ----------
@@ -463,6 +524,8 @@ code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
       : "<div class=\"warning-item\" style=\"background:#ecfdf3;border-color:#abefc6;color:#067647\">경고 없음 — 설정한 충격을 흡수합니다.</div>";
 
     $("simPath").innerHTML = svgCashPath(r);
+
+    renderRiskBanner(r);
 
     $("simCliffs").innerHTML = "<table><thead><tr><th>절벽 항목</th><th class=\"amount\">연환산 값</th><th class=\"amount\">임계값</th><th>근접도</th><th class=\"amount\">여유</th></tr></thead><tbody>" +
       r.cliffs.map(function (c) {

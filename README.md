@@ -5,7 +5,7 @@
 [![Demo](https://img.shields.io/badge/demo-GitHub%20Pages-0d9488)](https://leeyoungjin-git.github.io/personal-stress-engine/)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-12b76a)
-![Tests](https://img.shields.io/badge/tests-unittest%2022%20passing-12b76a)
+![Tests](https://img.shields.io/badge/tests-unittest%2027%20passing-12b76a)
 ![Data](https://img.shields.io/badge/data-synthetic%20only-12b76a)
 
 **라이브 데모** → <https://leeyoungjin-git.github.io/personal-stress-engine/>
@@ -28,6 +28,14 @@
 | **URL 쿼리로 재현** | 링크를 열면 쿼리 파라미터를 읽어 슬라이더를 초기화하고 즉시 시뮬레이션 재계산 (범위를 벗어나면 자동 clamp) |
 | **Related Open-Source Demos 바닥글** | 같은 시리즈의 공개 데모 6종 상호 링크 (현재 페이지는 `aria-current` 로 표시) |
 | **모바일 보정** | ≤480px 폭에서 슬라이더 패널·프리셋 버튼 크기를 조정해 가로 스크롤이 없습니다 |
+
+### v0.5 — 슬라이더 아래 자동 갱신 리스크 알림 배너
+
+| 기능 | 설명 |
+|---|---|
+| **리스크 알림 배너** | 슬라이더 바로 아래 배너가 슬라이더 값을 움직일 때마다 즉시 다시 계산됩니다. 현금 런웨이 < 6개월(또는 24개월 내 소진)이나 1개월차 순현금흐름 적자 → **빨간 위험 경고**, DSR > 40% → **주황 주의**, 그 외 → **녹색 정상** |
+| **DSR 계산** | DSR = 연간 부채 상환액(1개월차 월 상환액 × 12) ÷ 연간 가처분소득(급여 + 사업매출 − 사업비용 − 생활비) × 100. 가처분소득이 0 이하면 100%+로 표시 |
+| **테스트** | `python3 -m unittest discover -s tests` — 27개 테스트 (v0.5 리스크 배너 5개 포함) |
 
 ---
 
