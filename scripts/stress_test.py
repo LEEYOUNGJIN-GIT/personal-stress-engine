@@ -24,6 +24,13 @@ v0.6 추가
   · 슬라이더 접근성 — aria-valuetext 즉시 갱신 + 포커스 링 + 키보드 안내
   · 요약 리포트 복사 버튼 — 현재 시나리오 지표·위험 판정·델타를 클립보드로 복사
 
+v0.7 추가
+  · 프리셋 3종(보수 · 기준 · 스트레스) 동시 미리보기 비교표 — 현재 시작 현금 기준으로
+    세 프리셋을 한 표에서 비교하고, ‘적용’ 버튼 한 번으로 슬라이더에 채운다
+  · 현재 설정 JSON 저장/불러오기 — 슬라이더 설정을 stress_setting.json 으로 내려받고,
+    불러올 때 항목·숫자 검증 및 슬라이더 범위 클램프
+  · 모바일 폭(≤480px) 비교표 스크롤 가독성 보정 — 첫 열 고정(sticky)
+
 사용 예:
     python3 scripts/stress_test.py
     python3 scripts/stress_test.py --profile config/sample_profile.json --scenarios config/scenarios.json
@@ -84,6 +91,96 @@ SCENARIO_DEFAULTS = {
     "fx_change_pct": 0.0,
 }
 SCENARIO_COLORS = ["#2f5df5", "#7c3aed", "#f79009", "#e11d48", "#0d9488", "#334155"]
+
+# v0.7 — 프리셋 3종(보수 · 기준 · 스트레스) · 설정 JSON 검증
+CONSERVATIVE_PRESET = {
+    "id": "preset_conservative",
+    "name": "Conservative",
+    "label_ko": "보수 (완만한 여유 가정)",
+    "description": "매출 +5% · 비용 -5% · 금리 변동 없음",
+    "revenue_change_pct": 5,
+    "cost_change_pct": -5,
+    "rate_change_bp": 0,
+    "inflation_change_pct": 0,
+    "salary_change_pct": 0,
+    "fx_change_pct": 0,
+}
+PRESET_TIERS = [("conservative", "보수"), ("base", "기준"), ("stress", "스트레스")]
+SETTING_FIELDS = (
+    ("revenue_change_pct", -50, 20),
+    ("rate_change_bp", 0, 400),
+    ("cost_change_pct", -10, 40),
+    ("starting_cash_krw", 0, 60_000_000),
+)
+
+
+def scenario_severity(sc: dict) -> float:
+    """v0.7: 시나리오 충격 강도 점수 — 클수록 뎤 심한 스트레스."""
+    return (
+        abs(float(sc.get("revenue_change_pct", 0) or 0))
+        + float(sc.get("cost_change_pct", 0) or 0)
+        + float(sc.get("rate_change_bp", 0) or 0) / 25.0
+        + float(sc.get("inflation_change_pct", 0) or 0) * 5.0
+        + abs(float(sc.get("fx_change_pct", 0) or 0))
+    )
+
+
+def preset_trio(scenarios: list[dict]) -> list[dict]:
+    """v0.7: 프리셋 3종(보수 · 기준 · 스트레스) — JS presetTrio() 와 같은 규칙.
+
+    보수 = 완만한 여유 가정(+5%/−5%), 기준 = baseline 시나리오(없으면 충격 없음),
+    스트레스 = 설정된 시나리오 중 충격 강도가 가장 큰 것.
+    """
+    base = next((s for s in scenarios if s.get("id") == "baseline"), None)
+    if base is None:
+        base = {"id": "preset_base", "name": "Base", "label_ko": "기준 (충격 없음)",
+                "description": "충격 없음", "revenue_change_pct": 0, "cost_change_pct": 0,
+                "rate_change_bp": 0, "inflation_change_pct": 0, "salary_change_pct": 0, "fx_change_pct": 0}
+    stress = base
+    best = float("-inf")
+    for sc in scenarios:
+        sev = scenario_severity(sc)
+        if sev > best:
+            best = sev
+            stress = sc
+    picks = [dict(CONSERVATIVE_PRESET), base, stress]
+    return [{"tier": tier, "tier_label": label, "scenario": sc}
+            for (tier, label), sc in zip(PRESET_TIERS, picks)]
+
+
+def preset_overview(profile: dict, scenarios: list[dict], starting_cash: float | None = None) -> list[dict]:
+    """v0.7: 프리셋 3종 동시 미리보기 — 각 프리셋을 현재 시작 현금으로 시뮬레이션."""
+    cash = profile["cash_reserve_krw"] if starting_cash is None else starting_cash
+    out = []
+    for item in preset_trio(scenarios):
+        r = simulate_scenario(profile, item["scenario"], starting_cash=cash)
+        out.append({"tier": item["tier"], "tier_label": item["tier_label"],
+                    "scenario": item["scenario"], "result": r, "risk": assess_risk(r)})
+    return out
+
+
+def validate_setting_json(text: str) -> dict:
+    """v0.7: 설정 JSON 불러오기 검증 — JS parseSettingJson() 과 같은 규칙."""
+    try:
+        obj = json.loads(text)
+    except (json.JSONDecodeError, TypeError):
+        return {"error": "JSON 파싱 오류 — 올바른 JSON 파일이 아닙니다."}
+    if not isinstance(obj, dict):
+        return {"error": "설정 JSON 은 객체여야 합니다."}
+    out = {}
+    clamped = False
+    for key, lo, hi in SETTING_FIELDS:
+        if key not in obj:
+            return {"error": "필수 항목이 없습니다: " + key}
+        v = obj[key]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):
+            return {"error": key + " 값이 숫자가 아닙니다."}
+        c = max(float(lo), min(float(hi), float(v)))
+        if c != float(v):
+            clamped = True
+        out[key] = int(c) if float(c) == int(c) else c
+    return {"setting": out, "clamped": clamped}
+
 
 
 class StressError(Exception):
@@ -149,8 +246,8 @@ def load_scenarios(path: Path) -> list[dict]:
 # 시뮬레이션 엔진
 # ---------------------------------------------------------------------------
 
-def simulate_scenario(profile: dict, scenario: dict) -> dict:
-    """한 시나리오를 horizon_months 개월 시뮬레이션한다."""
+def simulate_scenario(profile: dict, scenario: dict, starting_cash: float | None = None) -> dict:
+    """한 시나리오를 horizon_months 개월 시뮬레이션한다. (v0.7: 시작 현금 override 지원)"""
     horizon = int(profile["horizon_months"])
     m = profile["monthly"]
     ass = profile["assumptions"]
@@ -173,7 +270,7 @@ def simulate_scenario(profile: dict, scenario: dict) -> dict:
     annual_infl = float(ass.get("base_inflation_pct", 0.0)) + scenario["inflation_change_pct"]
     monthly_growth = (1.0 + annual_infl / 100.0) ** (1.0 / 12.0) if annual_infl > -100.0 else 0.0
 
-    cash = float(profile["cash_reserve_krw"])
+    cash = float(profile["cash_reserve_krw"] if starting_cash is None else starting_cash)
     path: list[dict] = [{
         "month": 0, "cash": cash, "net": 0.0, "revenue": revenue0,
         "business_cost": cost0, "living_cost": living0, "debt_service": 0.0,
@@ -302,7 +399,7 @@ def simulate_scenario(profile: dict, scenario: dict) -> dict:
             "net_total": net_total,
         },
         "cash": {
-            "start": float(profile["cash_reserve_krw"]),
+            "start": float(profile["cash_reserve_krw"] if starting_cash is None else starting_cash),
             "end": path[-1]["cash"],
             "min": min(p["cash"] for p in path),
             "runway_months": runway,
@@ -630,6 +727,16 @@ code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
 .chart-title{margin:14px 0 4px;font-size:13px;font-weight:700;color:#344054}
 .sim-share{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-6px 0 14px}
 .sim-share-msg{font-size:12px;color:#0f766e;word-break:break-all}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.preset-compare{margin-top:4px}
+.preset-compare table{font-size:12.5px}
+.tier-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700}
+.tier-pill.conservative{background:#e7f6ee;color:#067647}
+.tier-pill.base{background:#eef2ff;color:#3538cd}
+.tier-pill.stress{background:#fdecea;color:#b42318}
+.tier-apply{border:1px solid #0d9488;background:#fff;color:#0f766e;border-radius:8px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer}
+.tier-apply:hover{background:#f0fdfa}
+.scroll-note{display:none;margin:0 0 6px;font-size:11px;color:#667085}
 .related-demos{margin:4px 0 0;padding:14px 16px;border:1px solid #e4e7ec;border-radius:14px;background:#fff}
 .related-demos .rd-title{margin:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085}
 .related-demos .rd-sub{margin:4px 0 10px;font-size:12px;color:#667085}
@@ -637,7 +744,7 @@ code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
 .related-demos a{display:inline-block;text-decoration:none;color:#344054;border:1px solid #e4e7ec;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;line-height:1.35}
 .related-demos a:hover{border-color:#475467;color:#101828}
 .related-demos a[aria-current="page"]{background:#101828;border-color:#101828;color:#fff}
-@media (max-width:480px){.top h1{font-size:22px}.panel{padding:16px 14px}.card .value{font-size:21px}.sim-controls{padding:12px}.preset-btn{padding:5px 11px;font-size:12px}}
+@media (max-width:480px){.top h1{font-size:22px}.panel{padding:16px 14px}.card .value{font-size:21px}.sim-controls{padding:12px}.preset-btn{padding:5px 11px;font-size:12px}.preset-compare .table-wrap,.sim-compare .table-wrap{-webkit-overflow-scrolling:touch;border:1px solid #eaecf0;border-radius:10px;background:#fff}.preset-compare table,.sim-compare table{font-size:11.5px;min-width:560px}.preset-compare th,.preset-compare td,.sim-compare th,.sim-compare td{padding:6px 7px}.preset-compare th:first-child,.preset-compare td:first-child,.sim-compare th:first-child,.sim-compare td:first-child{position:sticky;left:0;z-index:1;background:#f9fafb;box-shadow:1px 0 0 #eaecf0;min-width:92px;white-space:normal}.sim-compare tbody tr:hover td:first-child,.preset-compare tbody tr:hover td:first-child{background:#f8faff}.scroll-note{display:block}}
 @media (max-width:420px){.related-demos{padding:12px}.related-demos .rd-sub{font-size:11.5px}.related-demos a{font-size:11.5px;padding:4px 9px}}
 @media print{body{background:#fff}.top{background:#fff;color:#101828;padding:14px 0 10px;border-bottom:2px solid #101828}.top .eyebrow,.top .lead{color:#475467}.related-demos{display:none!important}.panel,.card{box-shadow:none;border-color:#98a2b3;break-inside:avoid}main{padding:12px 0}.table-wrap{overflow:visible}}
 """
@@ -652,8 +759,12 @@ SIM_PANEL = """
     <div class="sim-share">
       <button type="button" class="preset-btn" id="simShareBtn" title="현재 슬라이더 값을 URL 쿼리 파라미터로 담아 링크를 복사합니다">시나리오 링크 복사</button>
       <button type="button" class="preset-btn" id="simCopyBtn" title="현재 시나리오 지표·위험 판정·기준 대비 델타를 텍스트 리포트로 복사합니다">요약 리포트 복사</button>
+      <button type="button" class="preset-btn" id="simJsonSaveBtn" title="현재 슬라이더 설정을 stress_setting.json 으로 내려받습니다">설정 JSON 저장</button>
+      <button type="button" class="preset-btn" id="simJsonLoadBtn" title="내려받은 설정 JSON을 불러와 슬라이더에 적용합니다">설정 JSON 불러오기</button>
+      <input type="file" id="simJsonInput" class="sr-only" accept=".json,application/json" aria-label="시뮬레이터 설정 JSON 불러오기">
       <span class="sim-share-msg" id="simShareMsg" role="status" aria-live="polite"></span>
       <span class="sim-share-msg" id="simCopyMsg" role="status" aria-live="polite"></span>
+      <span class="sim-share-msg" id="simJsonMsg" role="status" aria-live="polite"></span>
     </div>
     <div class="sim-grid">
       <div class="sim-controls">
@@ -682,6 +793,9 @@ SIM_PANEL = """
         <div id="simCompare" class="sim-compare" aria-live="polite"></div>
       </div>
     </div>
+    <div class="chart-title" style="margin-top:16px">프리셋 3종 동시 미리보기 — 보수 · 기준 · 스트레스 (현재 시작 현금 기준)</div>
+    <p class="scroll-note" id="presetScrollNote">← 좌우로 밀어서 표의 나머지 열을 볼 수 있습니다.</p>
+    <div id="simPresetCompare" class="preset-compare" aria-live="polite"><!--PRESET_COMPARE--></div>
     <div class="chart-title" style="margin-top:6px">월별 현금 잔고 경로 (사용자 조정 시나리오)</div>
     <div id="simPath"></div>
     <div class="chart-title" style="margin-top:14px">절벽(cliff) 근접도 — 사용자 조정 시나리오</div>
@@ -763,6 +877,32 @@ SIM_JS = r"""
     el.innerHTML = '<span class="risk-icon" aria-hidden="true">' + tone.icon + '</span>' +
       '<div class="risk-body"><strong class="risk-title">위험 알림: ' + tone.title + '</strong>' +
       '<div class="risk-chips">' + chips.map(function (t) { return '<span class="risk-chip">' + esc(t) + '</span>'; }).join("") + '</div></div>';
+  }
+
+  // ---------- v0.7 프리셋 3종(보수 · 기준 · 스트레스) — Python preset_trio() 와 같은 규칙 ----------
+  var CONSERVATIVE_PRESET = {
+    id: "preset_conservative", name: "Conservative", label_ko: "보수 (완만한 여유 가정)",
+    description: "매출 +5% · 비용 -5% · 금리 변동 없음",
+    revenue_change_pct: 5, cost_change_pct: -5, rate_change_bp: 0,
+    inflation_change_pct: 0, salary_change_pct: 0, fx_change_pct: 0
+  };
+  function scenarioSeverity(sc) {
+    return Math.abs(+sc.revenue_change_pct || 0) + (+sc.cost_change_pct || 0) +
+      (+sc.rate_change_bp || 0) / 25 + (+sc.inflation_change_pct || 0) * 5 + Math.abs(+sc.fx_change_pct || 0);
+  }
+  function presetTrio() {
+    var base = null;
+    for (var i = 0; i < scenarios.length; i++) if (scenarios[i].id === "baseline") { base = scenarios[i]; break; }
+    if (!base) base = {id: "preset_base", name: "Base", label_ko: "기준 (충격 없음)", description: "충격 없음",
+      revenue_change_pct: 0, cost_change_pct: 0, rate_change_bp: 0,
+      inflation_change_pct: 0, salary_change_pct: 0, fx_change_pct: 0};
+    var stress = base, best = -Infinity;
+    scenarios.forEach(function (s) { var sev = scenarioSeverity(s); if (sev > best) { best = sev; stress = s; } });
+    return [
+      {tier: "conservative", tier_label: "보수", scenario: CONSERVATIVE_PRESET},
+      {tier: "base", tier_label: "기준", scenario: base},
+      {tier: "stress", tier_label: "스트레스", scenario: stress}
+    ];
   }
 
   // ---------- 시뮬레이션 엔진 (Python simulate_scenario 와 동일 로직) ----------
@@ -976,6 +1116,33 @@ SIM_JS = r"""
       "<p class='note' style='margin-top:6px'>변화(Δ)는 현재 조정 − Baseline. 초록은 개선 방향(현금·여유 증가 또는 부채 상환 감소), 빨강은 악화 방향입니다.</p>";
     el.innerHTML = html;
   }
+
+  // ---------- v0.7 프리셋 3종 동시 미리보기 비교표 (현재 시작 현금 기준) ----------
+  function renderPresetCompare(cash) {
+    var el = $("simPresetCompare");
+    if (!el) return;
+    var trio = presetTrio();
+    var html = "<div class='table-wrap'><table><thead><tr><th>프리셋</th><th>시나리오</th><th class='amount'>월 순현금 (1M)</th><th class='amount'>평균 월 순현금</th><th>런웨이</th><th class='amount'>기말 현금</th><th class='amount'>손익분기 여유</th><th>위험 판정</th><th>적용</th></tr></thead><tbody>";
+    trio.forEach(function (item, idx) {
+      var r = simulate(profile, item.scenario, cash);
+      var risk = riskAssessment(r);
+      var tone = {danger: "neg", warn: "status-near", ok: "status-ok"}[risk.level];
+      var label = {danger: "위험 경고", warn: "주의", ok: "정상"}[risk.level];
+      var netTone = r.monthly.net_month1 >= 0 ? "pos" : "neg";
+      html += "<tr data-tier='" + item.tier + "'><td class='nowrap'><span class='tier-pill " + item.tier + "'>" + esc(item.tier_label) + "</span></td>" +
+        "<td>" + esc(item.scenario.label_ko || item.scenario.name) + "</td>" +
+        "<td class='amount " + netTone + "'>" + num(r.monthly.net_month1) + "원</td>" +
+        "<td class='amount " + netTone + "'>" + num(r.monthly.avg_net) + "원</td>" +
+        "<td class='nowrap'>" + esc(runwayText(r)) + "</td>" +
+        "<td class='amount'>" + esc(fmtKrwCompact(r.cash.end)) + "</td>" +
+        "<td class='amount'>" + r.break_even.buffer_pct.toFixed(1) + "%</td>" +
+        "<td class='nowrap " + tone + "'>" + label + "</td>" +
+        "<td class='nowrap'><button type='button' class='tier-apply' data-tier-idx='" + idx + "' title='이 프리셋을 슬라이더에 적용합니다'>적용</button></td></tr>";
+    });
+    html += "</tbody></table></div><p class='note' style='margin-top:6px'>세 프리셋을 지금 설정한 시작 현금으로 동시에 계산합니다. ‘적용’을 누르면 그 프리셋 값이 슬라이더에 채워집니다. 스트레스 프리셋은 설정된 시나리오 중 충격 강도가 가장 큰 것입니다.</p>";
+    el.innerHTML = html;
+  }
+
   function buildSummaryText(baseR, r) {
     var sc = r.scenario, risk = riskAssessment(r);
     var levelLabel = {danger: "위험 경고", warn: "주의", ok: "정상"}[risk.level];
@@ -1025,6 +1192,7 @@ SIM_JS = r"""
     renderRiskBanner(r);
     var baseSc = scenarios[0] || {id: "baseline", revenue_change_pct: 0, cost_change_pct: 0, rate_change_bp: 0, inflation_change_pct: 0, salary_change_pct: 0, fx_change_pct: 0};
     renderCompare(simulate(profile, baseSc, +$("sCash").value), r);
+    renderPresetCompare(+$("sCash").value);
 
     $("simCliffs").innerHTML = "<table><thead><tr><th>절벽 항목</th><th class=\"amount\">연환산 값</th><th class=\"amount\">임계값</th><th>근접도</th><th class=\"amount\">여유</th></tr></thead><tbody>" +
       r.cliffs.map(function (c) {
@@ -1156,6 +1324,98 @@ SIM_JS = r"""
     if (msg) { msg.textContent = text; msg.style.whiteSpace = "pre-wrap"; }
   }
 
+  // ---------- v0.7 프리셋 적용 버튼 · 설정 JSON 저장/불러오기 ----------
+  var presetCompareEl = $("simPresetCompare");
+  if (presetCompareEl) presetCompareEl.addEventListener("click", function (ev) {
+    var btn = ev.target.closest ? ev.target.closest("button.tier-apply") : null;
+    if (!btn) return;
+    var idx = parseInt(btn.getAttribute("data-tier-idx"), 10);
+    var trio = presetTrio();
+    if (isNaN(idx) || !trio[idx]) return;
+    var sc = trio[idx].scenario;
+    function clampTo(el, v) { return Math.max(+el.min, Math.min(+el.max, +v || 0)); }
+    $("sRevenue").value = clampTo($("sRevenue"), sc.revenue_change_pct);
+    $("sRate").value = clampTo($("sRate"), sc.rate_change_bp);
+    $("sCost").value = clampTo($("sCost"), sc.cost_change_pct);
+    Array.prototype.forEach.call(document.querySelectorAll("#simPresets .preset-btn"), function (b) { b.setAttribute("data-active", "0"); });
+    updateLabels();
+    renderSim();
+    var msg = $("simJsonMsg");
+    if (msg) msg.textContent = trio[idx].tier_label + " 프리셋 적용: " + (sc.label_ko || sc.name);
+  });
+
+  function currentSetting() {
+    return {
+      version: 1,
+      saved_at: new Date().toISOString(),
+      revenue_change_pct: +$("sRevenue").value,
+      rate_change_bp: +$("sRate").value,
+      cost_change_pct: +$("sCost").value,
+      starting_cash_krw: +$("sCash").value
+    };
+  }
+  var SETTING_FIELDS = [["revenue_change_pct", "sRevenue"], ["rate_change_bp", "sRate"], ["cost_change_pct", "sCost"], ["starting_cash_krw", "sCash"]];
+  function parseSettingJson(text) {
+    var obj;
+    try { obj = JSON.parse(text); }
+    catch (e) { return {error: "JSON 파싱 오류 — 올바른 JSON 파일이 아닙니다."}; }
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return {error: "설정 JSON 은 객체여야 합니다."};
+    var out = {}, clamped = false;
+    for (var i = 0; i < SETTING_FIELDS.length; i++) {
+      var key = SETTING_FIELDS[i][0], el = $(SETTING_FIELDS[i][1]);
+      if (!(key in obj)) return {error: "필수 항목이 없습니다: " + key};
+      var raw = obj[key];
+      if (typeof raw === "boolean" || raw === null || raw === "" || typeof raw === "object") return {error: key + " 값이 숫자가 아닙니다."};
+      var n = Number(raw);
+      if (!isFinite(n)) return {error: key + " 값이 숫자가 아닙니다."};
+      var c = Math.max(+el.min, Math.min(+el.max, n));
+      if (c !== n) clamped = true;
+      out[key] = c;
+    }
+    return {setting: out, clamped: clamped};
+  }
+  function applySetting(setting) {
+    $("sRevenue").value = setting.revenue_change_pct;
+    $("sRate").value = setting.rate_change_bp;
+    $("sCost").value = setting.cost_change_pct;
+    $("sCash").value = setting.starting_cash_krw;
+    Array.prototype.forEach.call(document.querySelectorAll("#simPresets .preset-btn"), function (b) { b.setAttribute("data-active", "0"); });
+    updateLabels();
+    renderSim();
+  }
+  var jsonSaveBtn = $("simJsonSaveBtn");
+  if (jsonSaveBtn) jsonSaveBtn.addEventListener("click", function () {
+    var payload = JSON.stringify(currentSetting(), null, 2) + "\n";
+    var blob = new Blob([payload], {type: "application/json;charset=utf-8"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "stress_setting.json";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    var msgEl = $("simJsonMsg");
+    if (msgEl) msgEl.textContent = "현재 설정을 stress_setting.json 으로 저장했습니다.";
+  });
+  var jsonInput = $("simJsonInput");
+  var jsonLoadBtn = $("simJsonLoadBtn");
+  if (jsonLoadBtn && jsonInput) jsonLoadBtn.addEventListener("click", function () { jsonInput.click(); });
+  if (jsonInput) jsonInput.addEventListener("change", function () {
+    var f = jsonInput.files && jsonInput.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed = parseSettingJson(String(reader.result));
+      var msgEl = $("simJsonMsg");
+      if (parsed.error) {
+        if (msgEl) msgEl.textContent = "불러오기 실패: " + parsed.error + " — 기존 설정을 유지합니다.";
+        return;
+      }
+      applySetting(parsed.setting);
+      if (msgEl) msgEl.textContent = "설정을 불러왔습니다: " + f.name + (parsed.clamped ? " (슬라이더 범위 밖 값은 범위 안으로 조정)" : "");
+    };
+    reader.readAsText(f, "utf-8");
+    jsonInput.value = "";
+  });
+
   applyQueryParams();
   updateLabels();
   renderSim();
@@ -1250,6 +1510,33 @@ def render_html(results: list[dict], profile: dict) -> str:
     cash_svg = svg_cash_paths(results)
 
     scenarios = [r["scenario"] for r in results]
+    # v0.7: 프리셋 3종(보수 · 기준 · 스트레스) 동시 미리보기 SSR 표 (JS renderPresetCompare() 와 같은 마크업)
+    preset_rows = []
+    for idx, item in enumerate(preset_overview(profile, scenarios)):
+        pr = item["result"]
+        risk = item["risk"]
+        tone = {"danger": "neg", "warn": "status-near", "ok": "status-ok"}[risk["level"]]
+        label = {"danger": "위험 경고", "warn": "주의", "ok": "정상"}[risk["level"]]
+        net_tone = "pos" if pr["monthly"]["net_month1"] >= 0 else "neg"
+        psc = item["scenario"]
+        preset_rows.append(
+            f"<tr data-tier='{item['tier']}'><td class='nowrap'><span class='tier-pill {item['tier']}'>{esc(item['tier_label'])}</span></td>"
+            f"<td>{esc(psc.get('label_ko') or psc.get('name', ''))}</td>"
+            f"<td class='amount {net_tone}'>{pr['monthly']['net_month1']:,.0f}원</td>"
+            f"<td class='amount {net_tone}'>{pr['monthly']['avg_net']:,.0f}원</td>"
+            f"<td class='nowrap'>{esc(runway_text(pr))}</td>"
+            f"<td class='amount'>{fmt_krw_compact(pr['cash']['end'])}</td>"
+            f"<td class='amount'>{pr['break_even']['buffer_pct']:.1f}%</td>"
+            f"<td class='nowrap {tone}'>{label}</td>"
+            f"<td class='nowrap'><button type='button' class='tier-apply' data-tier-idx='{idx}' title='이 프리셋을 슬라이더에 적용합니다'>적용</button></td></tr>"
+        )
+    preset_compare_html = (
+        "<div class='table-wrap'><table><thead><tr><th>프리셋</th><th>시나리오</th><th class='amount'>월 순현금 (1M)</th>"
+        "<th class='amount'>평균 월 순현금</th><th>런웨이</th><th class='amount'>기말 현금</th><th class='amount'>손익분기 여유</th>"
+        "<th>위험 판정</th><th>적용</th></tr></thead><tbody>" + "".join(preset_rows) + "</tbody></table></div>"
+        "<p class='note' style='margin-top:6px'>세 프리셋을 지금 설정한 시작 현금으로 동시에 계산합니다. ‘적용’을 누르면 그 프리셋 값이 슬라이더에 채워집니다. 스트레스 프리셋은 설정된 시나리오 중 충격 강도가 가장 큰 것입니다.</p>"
+    )
+    sim_panel_html = SIM_PANEL.replace("<!--PRESET_COMPARE-->", preset_compare_html)
     profile_payload = json.dumps(profile, ensure_ascii=False).replace("</", "<\\/")
     scenarios_payload = json.dumps(scenarios, ensure_ascii=False).replace("</", "<\\/")
 
@@ -1264,7 +1551,7 @@ def render_html(results: list[dict], profile: dict) -> str:
 <body>
 <header class="top">
   <div class="wrap">
-    <p class="eyebrow">Macro-to-Personal Stress Tester — synthetic profile · v0.6</p>
+    <p class="eyebrow">Macro-to-Personal Stress Tester — synthetic profile · v0.7</p>
     <h1>금리·매출·물가 충격을 내 현금흐름에 투영하기 <span class="tag">합성 프로필</span></h1>
     <p class="lead">FRED·ECOS 같은 거시 모니터링을 개인·소상공인 현금흐름으로 번역합니다. 시나리오 4개 × {horizon}개월 월 단위 시뮬레이션 — 모든 수치는 합성(synthetic) 플레이스홀더입니다.</p>
   </div>
@@ -1272,7 +1559,7 @@ def render_html(results: list[dict], profile: dict) -> str:
 <main class="wrap">
   <section class="cards">{''.join(cards)}</section>
 
-{SIM_PANEL}
+{sim_panel_html}
 
   <div class="grid2">
     <section class="panel">

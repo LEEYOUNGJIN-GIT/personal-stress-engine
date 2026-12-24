@@ -330,5 +330,101 @@ class TestV06CompareA11yAndSummaryCopy(StressTestCase):
         self.assertIn("navigator.clipboard.writeText(text)", doc)
 
 
+class TestV07PresetTrioJsonSettingMobileCompare(StressTestCase):
+    def test_scenario_severity_ordering(self):
+        sev = {s["id"]: st.scenario_severity(s) for s in self.scenarios}
+        self.assertEqual(sev["baseline"], 0.0)
+        self.assertLess(sev["baseline"], sev["rate_hike_150bp"])
+        self.assertLess(sev["rate_hike_150bp"], sev["revenue_shock_30"])
+        self.assertLess(sev["revenue_shock_30"], sev["stagflation"])
+
+    def test_preset_trio_selection(self):
+        trio = st.preset_trio(self.scenarios)
+        self.assertEqual([t["tier"] for t in trio], ["conservative", "base", "stress"])
+        self.assertEqual([t["tier_label"] for t in trio], ["보수", "기준", "스트레스"])
+        self.assertEqual(trio[0]["scenario"]["id"], "preset_conservative")
+        self.assertEqual(trio[0]["scenario"]["revenue_change_pct"], 5)
+        self.assertEqual(trio[0]["scenario"]["cost_change_pct"], -5)
+        self.assertEqual(trio[1]["scenario"]["id"], "baseline")
+        self.assertEqual(trio[2]["scenario"]["id"], "stagflation")
+        # 단일 시나리오여도 3종을 항상 만든다
+        only = st.preset_trio([self.by_id["rate_hike_150bp"]])
+        self.assertEqual(len(only), 3)
+        self.assertEqual(only[1]["scenario"]["id"], "preset_base")
+
+    def test_preset_overview_results(self):
+        overview = st.preset_overview(self.profile, self.scenarios)
+        self.assertEqual(len(overview), 3)
+        by = {o["tier"]: o for o in overview}
+        self.assertAlmostEqual(by["conservative"]["result"]["monthly"]["net_month1"], 1_825_000, places=2)
+        self.assertAlmostEqual(by["base"]["result"]["monthly"]["net_month1"], 1_520_000, places=2)
+        self.assertAlmostEqual(by["stress"]["result"]["monthly"]["net_month1"], 455_000, places=2)
+        self.assertEqual(by["stress"]["risk"]["level"], "warn")
+        # 시작 현금을 바꾸면 기말 현금과 런웨이가 달라진다
+        low = st.preset_overview(self.profile, self.scenarios, starting_cash=2_000_000)
+        low_stress = {o["tier"]: o for o in low}["stress"]["result"]
+        self.assertEqual(low_stress["cash"]["start"], 2_000_000)
+        self.assertNotEqual(low_stress["cash"]["end"], by["stress"]["result"]["cash"]["end"])
+        self.assertEqual(by["stress"]["result"]["cash"]["start"], 20_000_000)
+
+    def test_simulate_starting_cash_override(self):
+        base = self.run_scenario("baseline")
+        self.assertEqual(base["cash"]["start"], 20_000_000)
+        severe = {"id": "severe_test", "name": "Severe", "label_ko": "심한 충격",
+                  "description": "test", "revenue_change_pct": -50, "cost_change_pct": 20,
+                  "rate_change_bp": 200, "inflation_change_pct": 0, "salary_change_pct": 0, "fx_change_pct": 0}
+        shock = st.simulate_scenario(self.profile, severe, starting_cash=1_000_000)
+        self.assertEqual(shock["cash"]["start"], 1_000_000)
+        self.assertAlmostEqual(shock["monthly"]["net_month1"], -500_000, places=2)
+        self.assertEqual(shock["cash"]["runway_months"], 1)
+        self.assertFalse(shock["cash"]["survives_horizon"])
+
+    def test_validate_setting_json(self):
+        good = st.validate_setting_json(
+            '{"revenue_change_pct": -20, "rate_change_bp": 100, "cost_change_pct": 15, "starting_cash_krw": 25000000}')
+        self.assertNotIn("error", good)
+        self.assertFalse(good["clamped"])
+        self.assertEqual(good["setting"], {"revenue_change_pct": -20, "rate_change_bp": 100,
+                                             "cost_change_pct": 15, "starting_cash_krw": 25000000})
+        clamped = st.validate_setting_json(
+            '{"revenue_change_pct": -999, "rate_change_bp": 900, "cost_change_pct": -50, "starting_cash_krw": -5}')
+        self.assertTrue(clamped["clamped"])
+        self.assertEqual(clamped["setting"], {"revenue_change_pct": -50, "rate_change_bp": 400,
+                                              "cost_change_pct": -10, "starting_cash_krw": 0})
+        self.assertIn("숫자가 아닙니다", st.validate_setting_json(
+            '{"revenue_change_pct": "abc", "rate_change_bp": 0, "cost_change_pct": 0, "starting_cash_krw": 0}')["error"])
+        self.assertIn("숫자가 아닙니다", st.validate_setting_json(
+            '{"revenue_change_pct": true, "rate_change_bp": 0, "cost_change_pct": 0, "starting_cash_krw": 0}')["error"])
+        self.assertIn("필수 항목", st.validate_setting_json('{"revenue_change_pct": 0}')["error"])
+        self.assertIn("JSON 파싱", st.validate_setting_json("not json")["error"])
+        self.assertIn("객체", st.validate_setting_json("[1, 2]")["error"])
+
+    def test_html_v07_preset_compare_json_setting_mobile_css(self):
+        results = st.run_all(self.profile, self.scenarios)
+        doc = st.render_html(results, self.profile)
+        for needle in ("v0.7", 'id="simPresetCompare"', "renderPresetCompare", "presetTrio",
+                       "scenarioSeverity", "CONSERVATIVE_PRESET", "프리셋 3종 동시 미리보기",
+                       "data-tier='conservative'", "data-tier='base'", "data-tier='stress'",
+                       "tier-pill stress", "보수 (완만한 여유 가정)", "스태그플레이션",
+                       "tier-apply", "data-tier-idx=", 'id="simJsonSaveBtn"', 'id="simJsonLoadBtn"',
+                       'id="simJsonInput"', "설정 JSON 저장", "설정 JSON 불러오기",
+                       "parseSettingJson", "currentSetting", "applySetting", "stress_setting.json",
+                       'id="simJsonMsg"', "불러오기 실패", "기존 설정을 유지합니다",
+                       "scroll-note", 'id="presetScrollNote"', "position:sticky",
+                       "min-width:560px", "-webkit-overflow-scrolling:touch", "preset-compare"):
+            self.assertIn(needle, doc)
+        # SSR 프리셋 표에 세 프리셋의 1개월차 순현금이 렌더된다
+        self.assertIn("1,825,000원", doc)
+        self.assertIn("1,520,000원", doc)
+        self.assertIn("455,000원", doc)
+        # 모바일 480px 블록 안에 비교표 첫 열 고정 규칙이 들어 있다
+        m = doc[doc.index("@media (max-width:480px)"):]
+        block = m[:m.index("}\n") + 1] if "}\n" in m else m
+        self.assertIn("position:sticky", block)
+        self.assertIn(".preset-compare th:first-child", block)
+        # renderSim 이 프리셋 비교표를 같은 시작 현금으로 갱신한다
+        self.assertIn("renderPresetCompare(+$(\"sCash\").value);", doc)
+
+
 if __name__ == "__main__":
     unittest.main()
