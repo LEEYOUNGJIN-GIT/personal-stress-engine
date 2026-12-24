@@ -19,6 +19,11 @@ v0.5 추가
   · 슬라이더 바로 아래 자동 갱신 리스크 알림 배너 — 현금 런웨이 < 6개월·
     순현금 적자 → 빨간 경고, DSR > 40% → 주황 주의, 그 외 → 녹색 정상
 
+v0.6 추가
+  · Baseline vs 현재 조정 나란히 비교 — 지표별 델타(Δ) 표
+  · 슬라이더 접근성 — aria-valuetext 즉시 갱신 + 포커스 링 + 키보드 안내
+  · 요약 리포트 복사 버튼 — 현재 시나리오 지표·위험 판정·델타를 클립보드로 복사
+
 사용 예:
     python3 scripts/stress_test.py
     python3 scripts/stress_test.py --profile config/sample_profile.json --scenarios config/scenarios.json
@@ -319,6 +324,23 @@ def simulate_scenario(profile: dict, scenario: dict) -> dict:
     }
 
 
+def compare_metrics(base: dict, cur: dict) -> list[dict]:
+    """Baseline vs 현재 조정 시나리오 지표 델타 (브라우저 compareMetrics() 와 같은 정의, v0.6)."""
+    def row(label: str, b: float, c: float, kind: str, better: int) -> dict:
+        d = c - b
+        return {"label": label, "baseline": b, "current": c, "delta": d, "kind": kind,
+                "better": better, "improved": None if abs(d) < 1e-9 else (d * better > 0)}
+
+    return [
+        row("월 순현금흐름 (1개월차)", base["monthly"]["net_month1"], cur["monthly"]["net_month1"], "krw", 1),
+        row("평균 월 순현금흐름", base["monthly"]["avg_net"], cur["monthly"]["avg_net"], "krw", 1),
+        row("기말 현금", base["cash"]["end"], cur["cash"]["end"], "krw", 1),
+        row("손익분기 매출 여유", base["break_even"]["buffer_pct"], cur["break_even"]["buffer_pct"], "pct", 1),
+        row("월 부채 서비스 (1개월차)", base["monthly"]["debt_service_month1"],
+            cur["monthly"]["debt_service_month1"], "krw", -1),
+    ]
+
+
 def assess_risk(result: dict) -> dict:
     """v0.5 리스크 알림 배너 판정.
 
@@ -588,7 +610,14 @@ code{background:#f2f4f7;border-radius:4px;padding:1px 5px;font-size:12px}
 @media (max-width:900px){.sim-grid{grid-template-columns:1fr}}
 .sim-controls{display:flex;flex-direction:column;gap:14px;background:#f8fafc;border:1px solid #e4e7ec;border-radius:12px;padding:14px 16px}
 .slider-row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:12.5px;font-weight:600;color:#344054}
-.slider-row input[type=range]{grid-column:1/-1;width:100%;accent-color:#0d9488;cursor:pointer}
+.slider-row input[type=range]{grid-column:1/-1;width:100%;accent-color:#0d9488;cursor:pointer;min-height:28px;touch-action:manipulation}
+.slider-row input[type=range]:focus-visible{outline:2px solid #0d9488;outline-offset:4px;border-radius:6px}
+.kbd-hint{margin:8px 0 0;font-size:11.5px;color:#667085}
+.kbd-hint kbd{font-family:inherit;border:1px solid #d0d5dd;border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:10.5px;background:#fff}
+.sim-compare{margin-top:4px}
+.sim-compare table{font-size:12.5px}
+.sim-compare .pos{color:#067647;font-weight:700}
+.sim-compare .neg{color:#b42318;font-weight:700}
 .slider-val{font-variant-numeric:tabular-nums;color:#0f766e;font-weight:700}
 .slider-range{grid-column:1/-1;display:flex;justify-content:space-between;font-size:10.5px;color:#98a2b3;font-weight:500}
 .sim-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
@@ -619,9 +648,12 @@ SIM_PANEL = """
     <h2>인터랙티브 시나리오 시뮬레이터 <span class="tag">브라우저에서 즉시 계산</span></h2>
     <p class="note" style="margin-top:0">슬라이더를 움직이면 현금 런웨이 · 손익분기 여유 · 월별 현금 경로 · 절벽 경고가 바로 다시 계산됩니다. 프리셋 버튼은 config/scenarios.json 의 4개 시나리오 값을 그대로 채웁니다. (모든 계산은 이 브라우저 안에서만, 합성 프로필 기준)</p>
     <div class="preset-row" id="simPresets"></div>
+    <p class="kbd-hint">슬라이더는 <kbd>←</kbd> <kbd>→</kbd> 키(모바일은 드래그)로도 조절할 수 있고, 현재 값은 보조기술에 <code>aria-valuetext</code> 로 바로 전달됩니다.</p>
     <div class="sim-share">
       <button type="button" class="preset-btn" id="simShareBtn" title="현재 슬라이더 값을 URL 쿼리 파라미터로 담아 링크를 복사합니다">시나리오 링크 복사</button>
+      <button type="button" class="preset-btn" id="simCopyBtn" title="현재 시나리오 지표·위험 판정·기준 대비 델타를 텍스트 리포트로 복사합니다">요약 리포트 복사</button>
       <span class="sim-share-msg" id="simShareMsg" role="status" aria-live="polite"></span>
+      <span class="sim-share-msg" id="simCopyMsg" role="status" aria-live="polite"></span>
     </div>
     <div class="sim-grid">
       <div class="sim-controls">
@@ -646,6 +678,8 @@ SIM_PANEL = """
       <div class="sim-results">
         <div class="sim-cards" id="simCards"></div>
         <div id="simWarnings"></div>
+        <div class="chart-title" style="margin-top:10px">Baseline vs 현재 조정 — 지표 비교</div>
+        <div id="simCompare" class="sim-compare" aria-live="polite"></div>
       </div>
     </div>
     <div class="chart-title" style="margin-top:6px">월별 현금 잔고 경로 (사용자 조정 시나리오)</div>
@@ -897,6 +931,66 @@ SIM_JS = r"""
     $("vRate").textContent = (rate > 0 ? "+" : "") + rate + "bp" + (rate ? " (+" + (rate / 100).toFixed(2) + "%p)" : "");
     $("vCost").textContent = (cost > 0 ? "+" : "") + cost + "%";
     $("vCash").textContent = fmtKrwCompact(cash);
+    setAriaValuetext();
+  }
+
+  // ---------- v0.6 슬라이더 접근성: aria-valuetext 즉시 갱신 ----------
+  function setAriaValuetext() {
+    var rev = +$("sRevenue").value, rate = +$("sRate").value, cost = +$("sCost").value, cash = +$("sCash").value;
+    if ($("sRevenue")) $("sRevenue").setAttribute("aria-valuetext", "매출 충격 " + (rev > 0 ? "+" : "") + rev + "%");
+    if ($("sRate")) $("sRate").setAttribute("aria-valuetext", "금리 인상 +" + rate + "bp");
+    if ($("sCost")) $("sCost").setAttribute("aria-valuetext", "비용·물가 충격 " + (cost > 0 ? "+" : "") + cost + "%");
+    if ($("sCash")) $("sCash").setAttribute("aria-valuetext", "시작 현금 " + fmtKrwCompact(cash));
+  }
+
+  // ---------- v0.6 Baseline vs 현재 조정 비교 ----------
+  function compareMetrics(baseR, r) {
+    return [
+      {label: "월 순현금흐름 (1개월차)", base: baseR.monthly.net_month1, cur: r.monthly.net_month1, kind: "krw", better: 1},
+      {label: "평균 월 순현금흐름", base: baseR.monthly.avg_net, cur: r.monthly.avg_net, kind: "krw", better: 1},
+      {label: "기말 현금 (" + r.horizon_months + "개월)", base: baseR.cash.end, cur: r.cash.end, kind: "krw", better: 1},
+      {label: "손익분기 매출 여유", base: baseR.break_even.buffer_pct, cur: r.break_even.buffer_pct, kind: "pct", better: 1},
+      {label: "월 부채 서비스 (1개월차)", base: baseR.monthly.debt_service_month1, cur: r.monthly.debt_service_month1, kind: "krw", better: -1}
+    ];
+  }
+  function fmtMetric(v, kind) {
+    return kind === "pct" ? v.toFixed(1) + "%" : num(v) + "원";
+  }
+  function deltaText(d, kind) {
+    var sign = d > 0 ? "+" : "";
+    if (kind === "pct") return sign + d.toFixed(1) + "%p";
+    return sign + num(d) + "원";
+  }
+  function renderCompare(baseR, r) {
+    var el = $("simCompare");
+    if (!el) return;
+    var rows = compareMetrics(baseR, r);
+    var html = "<div class='table-wrap'><table><thead><tr><th>지표</th><th class='amount'>Baseline</th><th class='amount'>현재 조정</th><th class='amount'>변화 (Δ)</th></tr></thead><tbody>";
+    rows.forEach(function (m) {
+      var d = m.cur - m.base;
+      var cls = Math.abs(d) < 1e-9 ? "" : (d * m.better > 0 ? "pos" : "neg");
+      html += "<tr><td>" + esc(m.label) + "</td><td class='amount'>" + esc(fmtMetric(m.base, m.kind)) + "</td><td class='amount'>" + esc(fmtMetric(m.cur, m.kind)) + "</td><td class='amount " + cls + "'>" + esc(deltaText(d, m.kind)) + "</td></tr>";
+    });
+    var same = runwayText(baseR) === runwayText(r);
+    html += "<tr><td>현금 런웨이</td><td class='amount'>" + esc(runwayText(baseR)) + "</td><td class='amount'>" + esc(runwayText(r)) + "</td><td class='amount">" + (same ? "동일" : "변화") + "</td></tr>" + "</tbody></table></div>" +
+      "<p class='note' style='margin-top:6px'>변화(Δ)는 현재 조정 − Baseline. 초록은 개선 방향(현금·여유 증가 또는 부채 상환 감소), 빨강은 악화 방향입니다.</p>";
+    el.innerHTML = html;
+  }
+  function buildSummaryText(baseR, r) {
+    var sc = r.scenario, risk = riskAssessment(r);
+    var levelLabel = {danger: "위험 경고", warn: "주의", ok: "정상"}[risk.level];
+    var lines = ["[Personal Stress Engine 시나리오 요약]"];
+    lines.push("조정값: 매출 충격 " + (sc.revenue_change_pct > 0 ? "+" : "") + sc.revenue_change_pct + "% · 금리 인상 +" + sc.rate_change_bp + "bp · 비용/물가 " + (sc.cost_change_pct > 0 ? "+" : "") + sc.cost_change_pct + "% · 시작 현금 " + fmtKrwCompact(+$("sCash").value));
+    lines.push("월 순현금흐름(1M): " + num(r.monthly.net_month1) + "원 · 평균 월 순현금흐름: " + num(r.monthly.avg_net) + "원");
+    lines.push("현금 런웨이: " + runwayText(r) + " · 기말 현금: " + fmtKrwCompact(r.cash.end) + " · 손익분기 매출 여유: " + r.break_even.buffer_pct.toFixed(1) + "%");
+    lines.push("위험 판정: " + levelLabel + (risk.reasons.length ? " — " + risk.reasons.join("; ") : " — 특이 경고 없음"));
+    lines.push("Baseline 대비:");
+    compareMetrics(baseR, r).forEach(function (m) {
+      lines.push("  - " + m.label + ": " + fmtMetric(m.base, m.kind) + " → " + fmtMetric(m.cur, m.kind) + " (" + deltaText(m.cur - m.base, m.kind) + ")");
+    });
+    lines.push("경고: " + (r.warnings.length ? r.warnings.join(" | ") : "없음"));
+    lines.push("※ 합성 프로필 기준 · 브라우저 로컬 계산(업로드 없음) · 재무·세무 조언 아님");
+    return lines.join("\n");
   }
 
   function renderSim() {
@@ -929,6 +1023,8 @@ SIM_JS = r"""
     $("simPath").innerHTML = svgCashPath(r);
 
     renderRiskBanner(r);
+    var baseSc = scenarios[0] || {id: "baseline", revenue_change_pct: 0, cost_change_pct: 0, rate_change_bp: 0, inflation_change_pct: 0, salary_change_pct: 0, fx_change_pct: 0};
+    renderCompare(simulate(profile, baseSc, +$("sCash").value), r);
 
     $("simCliffs").innerHTML = "<table><thead><tr><th>절벽 항목</th><th class=\"amount\">연환산 값</th><th class=\"amount\">임계값</th><th>근접도</th><th class=\"amount\">여유</th></tr></thead><tbody>" +
       r.cliffs.map(function (c) {
@@ -1019,6 +1115,46 @@ SIM_JS = r"""
 
   var shareBtn = $("simShareBtn");
   if (shareBtn) shareBtn.addEventListener("click", shareScenario);
+
+  // ---------- v0.6 요약 리포트 복사 ----------
+  function copyTextFallback(text) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "readonly");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch (err) { return false; }
+  }
+  var copyBtn = $("simCopyBtn");
+  if (copyBtn) copyBtn.addEventListener("click", function () {
+    var sc = {
+      id: "custom", name: "사용자 조정", label_ko: "", description: "",
+      revenue_change_pct: +$("sRevenue").value, cost_change_pct: +$("sCost").value,
+      rate_change_bp: +$("sRate").value, inflation_change_pct: 0,
+      salary_change_pct: 0, fx_change_pct: 0
+    };
+    var r = simulate(profile, sc, +$("sCash").value);
+    var baseSc = scenarios[0] || {id: "baseline", revenue_change_pct: 0, cost_change_pct: 0, rate_change_bp: 0, inflation_change_pct: 0, salary_change_pct: 0, fx_change_pct: 0};
+    var text = buildSummaryText(simulate(profile, baseSc, +$("sCash").value), r);
+    var msg = $("simCopyMsg");
+    function done(ok) {
+      if (msg) msg.textContent = ok ? "요약 리포트를 클립보드에 복사했습니다 (" + text.split("\n").length + "줄)." : "클립보드 접근 불가 — 요약을 화면에 표시했습니다.";
+      if (!ok) setMessage(text);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(copyTextFallback(text)); });
+    } else { done(copyTextFallback(text)); }
+  });
+  function setMessage(text) {
+    var msg = $("simCopyMsg");
+    if (msg) { msg.textContent = text; msg.style.whiteSpace = "pre-wrap"; }
+  }
 
   applyQueryParams();
   updateLabels();
@@ -1128,7 +1264,7 @@ def render_html(results: list[dict], profile: dict) -> str:
 <body>
 <header class="top">
   <div class="wrap">
-    <p class="eyebrow">Macro-to-Personal Stress Tester — synthetic profile · v0.5</p>
+    <p class="eyebrow">Macro-to-Personal Stress Tester — synthetic profile · v0.6</p>
     <h1>금리·매출·물가 충격을 내 현금흐름에 투영하기 <span class="tag">합성 프로필</span></h1>
     <p class="lead">FRED·ECOS 같은 거시 모니터링을 개인·소상공인 현금흐름으로 번역합니다. 시나리오 4개 × {horizon}개월 월 단위 시뮬레이션 — 모든 수치는 합성(synthetic) 플레이스홀더입니다.</p>
   </div>
@@ -1200,7 +1336,7 @@ def render_html(results: list[dict], profile: dict) -> str:
 
   {related_demos_nav("personal-stress-engine")}
   <footer>
-    <p>이 리포트는 <code>scripts/stress_test.py</code> 가 <code>config/sample_profile.json</code> 과 <code>config/scenarios.json</code> 으로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 실제 개인·사업 데이터가 아닙니다. 슬라이더 값은 <strong>시나리오 링크 복사</strong>로 URL에 담아 공유할 수 있고, 슬라이더 바로 아래 <strong>위험 알림 배너</strong>가 슬라이더 값에 따라 실시간으로 갱신됩니다.</p>
+    <p>이 리포트는 <code>scripts/stress_test.py</code> 가 <code>config/sample_profile.json</code> 과 <code>config/scenarios.json</code> 으로부터 자동 생성했습니다(표준 라이브러리만 사용, 외부 요청 없음). 실제 개인·사업 데이터가 아닙니다. 슬라이더 값은 <strong>시나리오 링크 복사</strong>로 URL에 담아 공유할 수 있고, 슬라이더 바로 아래 <strong>위험 알림 배너</strong>가 슬라이더 값에 따라 실시간으로 갱신됩니다. <strong>Baseline vs 현재 조정</strong> 표로 기준 시나리오 대비 지표 델타를 바로 보고, <strong>요약 리포트 복사</strong> 버튼으로 현재 판정과 델타를 텍스트로 복사할 수 있습니다.</p>
   </footer>
 </main>
 <script id="simProfile" type="application/json">{profile_payload}</script>

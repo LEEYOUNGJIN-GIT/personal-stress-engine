@@ -284,5 +284,51 @@ class TestV05RiskBanner(StressTestCase):
         self.assertIn("renderRiskBanner(r);", doc)
 
 
+class TestV06CompareA11yAndSummaryCopy(StressTestCase):
+    def test_compare_metrics_baseline_vs_shock(self):
+        base = self.run_scenario("baseline")
+        shock = self.run_scenario("revenue_shock_30")
+        rows = {r["label"]: r for r in st.compare_metrics(base, shock)}
+        net = rows["월 순현금흐름 (1개월차)"]
+        self.assertAlmostEqual(net["delta"], -750_000, places=2)
+        self.assertFalse(net["improved"])
+        self.assertEqual(len(st.compare_metrics(base, shock)), 5)
+        same = st.compare_metrics(base, base)
+        self.assertTrue(all(r["delta"] == 0 and r["improved"] is None for r in same))
+
+    def test_compare_metrics_debt_direction(self):
+        base = self.run_scenario("baseline")
+        stag = self.run_scenario("stagflation")
+        rows = {r["label"]: r for r in st.compare_metrics(base, stag)}
+        debt = rows["월 부채 서비스 (1개월차)"]
+        self.assertAlmostEqual(debt["delta"], 30_000_000 * 0.01 / 12, places=2)
+        # 부채 상환 증가는 better=-1 기준으로 악화(improved False)
+        self.assertFalse(debt["improved"])
+
+    def test_html_v06_compare_accessibility_and_copy(self):
+        results = st.run_all(self.profile, self.scenarios)
+        doc = st.render_html(results, self.profile)
+        for needle in ('id="simCompare"', "renderCompare", "compareMetrics",
+                       "Baseline vs 현재 조정", "aria-valuetext", "setAriaValuetext",
+                       ":focus-visible", "←", "touch-action:manipulation",
+                       'id="simCopyBtn"', 'id="simCopyMsg"', "요약 리포트 복사",
+                       "buildSummaryText", "copyTextFallback", "v0.6"):
+            self.assertIn(needle, doc)
+        # 비교 표는 시뮬레이터 결과 카드 아래, 요약 복사 버튼은 링크 복사 옆
+        self.assertGreater(doc.index('id="simCompare"'), doc.index('id="simCards"'))
+        self.assertGreater(doc.index('id="simCopyBtn"'), doc.index('id="simShareBtn"'))
+        # 슬라이더 값을 움직일 때마다 aria-valuetext 와 비교 표가 갱신된다
+        self.assertIn("setAriaValuetext();", doc)
+        self.assertIn("renderCompare(simulate(profile, baseSc, +$(\"sCash\").value), r);", doc)
+
+    def test_summary_text_is_built_from_live_state(self):
+        results = st.run_all(self.profile, self.scenarios)
+        doc = st.render_html(results, self.profile)
+        self.assertIn("function buildSummaryText(baseR, r)", doc)
+        self.assertIn("위험 판정: ", doc)
+        self.assertIn("Baseline 대비:", doc)
+        self.assertIn("navigator.clipboard.writeText(text)", doc)
+
+
 if __name__ == "__main__":
     unittest.main()
