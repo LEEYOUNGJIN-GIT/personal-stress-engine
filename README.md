@@ -5,7 +5,7 @@
 [![Demo](https://img.shields.io/badge/demo-GitHub%20Pages-0d9488)](https://leeyoungjin-git.github.io/personal-stress-engine/)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-12b76a)
-![Tests](https://img.shields.io/badge/tests-unittest%2027%20passing-12b76a)
+![Tests](https://img.shields.io/badge/tests-unittest%2037%20passing-12b76a)
 ![Data](https://img.shields.io/badge/data-synthetic%20only-12b76a)
 
 **라이브 데모** → <https://leeyoungjin-git.github.io/personal-stress-engine/>
@@ -200,7 +200,7 @@ personal-stress-engine/
 ```text
 $ python3 -m unittest discover -s tests -v
 ...
-Ran 22 tests in 0.004s
+Ran 37 tests in 0.012s
 
 OK
 ```
@@ -239,6 +239,7 @@ FX 충격, 런웨이 계산(현금 120만·월 −50만 → 2개월), 손익분�
 
 ## 주의 / 라이선스
 
+- MIT License — [LICENSE](LICENSE)
 - 모든 수치는 합성(synthetic) 플레이스홀더이며 실제 개인·사업의 소득·세금·계좌·대출 정보가 아닙니다.
 - 이 도구는 재무·세무·법률 조언이 아니며 개념 시뮬레이션입니다. 실제 세법·보험·대출 조건은 전문가와 확인하세요.
 - 표준 라이브러리만 사용하며 상업적 활용·수정·재배포에 제약이 없습니다.
